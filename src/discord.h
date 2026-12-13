@@ -12,7 +12,6 @@ struct Activity {
     std::string largeImage;
     std::string largeText;
     std::string smallImage;
-    std::string smallText;
     int64_t startMs = 0;  // session start, epoch milliseconds; 0 shows no elapsed time
 };
 

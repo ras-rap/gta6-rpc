@@ -1,8 +1,10 @@
 // Smoke test for GTA6RPC.asi without the game: a stand-in ViceHook.dll plays the game (fakehook.cpp) and this host
 // plays the local Discord client over \\.\pipe\discord-ipc-0, then checks what the plugin actually sent.
 //
-//   smoketest.exe normal <path to GTA6RPC.asi>
-//   smoketest.exe noflow <path to GTA6RPC.asi>   (the flow cannot be read: older build or another game build)
+//   smoketest.exe normal      the game with the story flow readable
+//   smoketest.exe noflow      the flow cannot be read (another game build, or an older ViceHook)
+//   smoketest.exe noini       no GTA6RPC.ini and no client id yet
+//   smoketest.exe reconnect   Discord hangs up after the first presence and the plugin has to come back
 #include <windows.h>
 
 #include <chrono>
@@ -137,11 +139,10 @@ int main(int argc, char** argv) {
     const bool noFlow = mode == "noflow";
     const bool noIni = mode == "noini";
     const bool reconnect = mode == "reconnect";
-    if (argc < 3 || (mode != "normal" && !noFlow && !noIni && !reconnect)) {
-        printf("usage: smoketest.exe normal|noflow|noini|reconnect <path to GTA6RPC.asi>\n");
+    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect)) {
+        printf("usage: smoketest.exe normal|noflow|noini|reconnect\n");
         return 2;
     }
-    const std::string asi = argv[2];
 
     wchar_t exePath[MAX_PATH] = {};
     GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath));
@@ -205,7 +206,6 @@ int main(int argc, char** argv) {
     }
 
     std::wstring asiPath = folder + L"\\GTA6RPC.asi";
-    (void)asi;
     HMODULE plugin = LoadLibraryW(asiPath.c_str());
     Check(plugin != nullptr, "the plugin DLL loads", plugin ? "" : "LoadLibraryW failed");
     if (!plugin) {

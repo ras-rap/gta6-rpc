@@ -51,7 +51,8 @@ Rich Presence is per Discord application, and only you can make one, so the plug
 
 1. Open <https://discord.com/developers/applications> and make an application. Its name is what Discord shows as the
    game title, so call it `Grand Theft Auto VI`.
-2. Copy **Application ID** into `clientId=` in `GTA6RPC.ini`.
+2. Copy **Application ID** into `clientId=` in `GTA6RPC.ini`. An id Discord does not know is answered with
+   `4000 Invalid Client ID`, which the plugin writes to `ViceHook.log` and then retries.
 3. Optional: under **Rich Presence → Art Assets**, upload an image with the key `gta6` (the large one). Set
    `largeImage=` to another key, or to empty for no image. With an image set, hover it to see the layer line; without
    one Discord ignores the text beside it, and the layer only appears in the corner notice and in `ViceHook.log`.
@@ -122,10 +123,10 @@ on the same PC cannot answer instead.
 ```
 tests\smoke\build.bat
 cd tests\smoke
-smoketest.exe normal    x
-smoketest.exe noflow    x
-smoketest.exe noini     x
-smoketest.exe reconnect x
+smoketest.exe normal
+smoketest.exe noflow
+smoketest.exe noini
+smoketest.exe reconnect
 ```
 
 It checks the handshake, the payload (lead, chapter, mission, clock, finished missions, layer line), the PONG answer,

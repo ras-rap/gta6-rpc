@@ -250,15 +250,13 @@ std::string DiscordRpc::ActivityJson(const Activity& activity) const {
         if (json.size() > 1) json += ',';
         json += "\"timestamps\":{\"start\":" + std::to_string(activity.startMs) + "}";
     }
-    bool assets = !activity.largeImage.empty() || !activity.largeText.empty() || !activity.smallImage.empty() ||
-                  !activity.smallText.empty();
+    bool assets = !activity.largeImage.empty() || !activity.largeText.empty() || !activity.smallImage.empty();
     if (assets) {
         if (json.size() > 1) json += ',';
         std::string block = "{";
         PutText(block, "large_image", activity.largeImage, true);
         PutText(block, "large_text", activity.largeText, block.size() == 1);
         PutText(block, "small_image", activity.smallImage, block.size() == 1);
-        PutText(block, "small_text", activity.smallText, block.size() == 1);
         block += '}';
         json += "\"assets\":" + block;
     }
