@@ -93,8 +93,9 @@ noticeAtStart=1            ; the corner notice with the layer and game build
   and hands it to the RPC thread. Natives are only ever called from that fiber.
 - The story flow is read through ViceHook's `flow` command (`flowRun`, the console's own `flow`), 10 s apart for the
   active node and 60 s apart for the finished list: each call scans the game's script heaps, so it is not run every
-  frame. A build other than 1.0.2.1 answers `flow only knows build 1.0.2.1`, and the plugin stops asking and drops
-  the chapter and progress parts.
+  frame, and a read that comes back empty backs the finished list off to 8 minutes until one works (the flow is not
+  there yet at the main menu). A build other than 1.0.2.1 answers `flow only knows build 1.0.2.1`; the plugin then
+  stops asking and drops the chapter and progress parts.
 - The RPC thread speaks Discord's IPC protocol itself: `\\.\pipe\discord-ipc-0` to `-9`, the op-0 handshake, then
   `SET_ACTIVITY` op-1 frames, answering `PING` with `PONG`. It reconnects when Discord restarts, sends nothing faster
   than `refreshSeconds` (Discord takes 5 updates per 20 s), and refreshes an unchanged presence once a minute. All of

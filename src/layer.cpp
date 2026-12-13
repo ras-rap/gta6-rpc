@@ -3,8 +3,6 @@
 #include <windows.h>
 #include <tlhelp32.h>
 
-#include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <string>
 #include <utility>
@@ -17,10 +15,8 @@ namespace {
 
 constexpr uint32_t kSeriesBuild = 1794606036u;  // game_scarlett_master.exe, version 1.0.2.1
 
-std::string Lower(std::string s) {
-    for (char& c : s) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+// Every layer runs the game as its own exe, so the version to report is the one of that module.
+const wchar_t* const kLayerExes[] = {L"larp.exe", L"vodka.exe", L"darner.exe", L"victory.exe", L"foxhound.exe"};
 
 // <major>.<minor>[.<build>[.<revision>]], the trailing zero fields dropped: 0.5.5.0 -> "0.5.5".
 std::string FormatVersion(DWORD ms, DWORD ls) {
@@ -48,29 +44,35 @@ std::string FileVersionOf(const std::wstring& path) {
     return FormatVersion(info->dwFileVersionMS, info->dwFileVersionLS);
 }
 
-// The layer runs as its own exe, so its version is the first loaded module named like one of the known layers.
-std::string LayerVersion(const std::string& layerName) {
-    std::vector<std::wstring> wanted{L"larp.exe", L"vodka.exe", L"darner.exe", L"victory.exe", L"foxhound.exe"};
-    std::vector<std::pair<std::string, std::wstring>> modules;
+std::vector<std::pair<std::wstring, std::wstring>> LoadedModules() {
+    std::vector<std::pair<std::wstring, std::wstring>> modules;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
     if (snap != INVALID_HANDLE_VALUE) {
-        MODULEENTRY32W me = {};
-        me.dwSize = sizeof(me);
-        for (BOOL ok = Module32FirstW(snap, &me); ok; ok = Module32NextW(snap, &me))
-            modules.emplace_back(Lower(Narrow(me.szModule)), std::wstring(me.szExePath));
+        MODULEENTRY32W entry = {};
+        entry.dwSize = sizeof(entry);
+        for (BOOL ok = Module32FirstW(snap, &entry); ok; ok = Module32NextW(snap, &entry))
+            modules.emplace_back(entry.szModule, entry.szExePath);
         CloseHandle(snap);
     }
     if (modules.empty()) {
         wchar_t path[MAX_PATH] = {};
-        if (GetModuleFileNameW(nullptr, path, ARRAYSIZE(path)))
-            modules.emplace_back(Lower(Narrow(path)).substr(Lower(Narrow(path)).find_last_of("\\") + 1), path);
+        if (GetModuleFileNameW(nullptr, path, ARRAYSIZE(path))) {
+            std::wstring full = path;
+            size_t slash = full.find_last_of(L"\\/");
+            modules.emplace_back(slash == std::wstring::npos ? full : full.substr(slash + 1), path);
+        }
     }
-    std::string lowerLayer = Lower(layerName);
-    for (const auto& [base, path] : modules) {
+    return modules;
+}
+
+std::string LayerVersion(const std::string& layerName) {
+    const std::wstring wantPrefix = Widen(layerName);
+    for (const auto& [base, path] : LoadedModules()) {
         std::string version = FileVersionOf(path);
         if (version.empty()) continue;
-        if (std::find(wanted.begin(), wanted.end(), Widen(base)) != wanted.end()) return version;
-        if (!lowerLayer.empty() && base.rfind(lowerLayer, 0) == 0) return version;
+        for (const wchar_t* exe : kLayerExes)
+            if (_wcsicmp(base.c_str(), exe) == 0) return version;
+        if (!wantPrefix.empty() && _wcsnicmp(base.c_str(), wantPrefix.c_str(), wantPrefix.size()) == 0) return version;
     }
     return {};
 }

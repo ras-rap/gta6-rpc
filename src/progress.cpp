@@ -54,7 +54,7 @@ StoryTracker::StoryTracker() {
 
 bool StoryTracker::CanQuery() const {
     if (!vhapi::flowRun || !vhapi::getGameVersion) return false;
-    return vhapi::getGameVersion() == kSeriesBuild && failures_ < 3;
+    return vhapi::getGameVersion() == kSeriesBuild;
 }
 
 void StoryTracker::PollActive() {

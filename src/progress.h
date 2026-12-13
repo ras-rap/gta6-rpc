@@ -22,6 +22,10 @@ public:
     void PollFinished();  // script fiber only; the finished flow nodes
     const StoryProgress& Get() const { return state_; }
 
+    // Reads that came back empty one after another: the caller backs off instead of scanning the heaps again at
+    // the same rate (the flow is not there yet at the main menu, for one).
+    int Failures() const { return failures_; }
+
     // FALSE when the flow cannot be read on this build: `flow` only knows 1.0.2.1, and a build of ViceHook
     // older than 0.6.0 has no flowRun.
     bool CanQuery() const;

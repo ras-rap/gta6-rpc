@@ -157,7 +157,8 @@ void PollStory() {
         g_lastMissionPoll = now;
         g_story.PollActive();
     }
-    if (now - g_lastFinishedPoll >= kFinishedPollMs) {
+    const DWORD backoff = kFinishedPollMs << (g_story.Failures() < 3 ? g_story.Failures() : 3);
+    if (now - g_lastFinishedPoll >= backoff) {
         g_lastFinishedPoll = now;
         g_story.PollFinished();
     }
