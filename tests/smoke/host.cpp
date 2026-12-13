@@ -71,7 +71,7 @@ struct DiscordStandIn {
     }
 
     bool OneSession() {
-        pipe = CreateNamedPipeW(L"\\\\.\\pipe\\discord-ipc-0", PIPE_ACCESS_DUPLEX,
+        pipe = CreateNamedPipeW(L"\\\\.\\pipe\\gta6rpc-test-0", PIPE_ACCESS_DUPLEX,
                                 PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 1 << 16, 1 << 16, 0, nullptr);
         if (pipe == INVALID_HANDLE_VALUE) {
             error = "could not create the pipe (another test still running?)";
@@ -150,6 +150,8 @@ int main(int argc, char** argv) {
     SetCurrentDirectoryW(folder.c_str());
     SetDllDirectoryW(folder.c_str());
     if (noFlow) SetEnvironmentVariableW(L"FAKE_NO_FLOW", L"1");
+    // A stand-in layer exe, named and versioned like larp: the plugin reads its file version for the layer line.
+    Check(LoadLibraryW(L"larp.exe") != nullptr, "the stand-in layer exe loads");
 
     const std::wstring iniPath = folder + L"\\GTA6RPC.ini";
     DeleteFileW(iniPath.c_str());
@@ -244,8 +246,8 @@ int main(int argc, char** argv) {
     Check(first.find("\"pid\":" + std::to_string(GetCurrentProcessId())) != std::string::npos,
           "the activity names this process");
     Check(first.find("\"timestamps\":{\"start\":") != std::string::npos, "the activity carries a session start");
-    Check(first.find("\"large_text\":\"larp \xC2\xB7 1.0.2.1\"") != std::string::npos, "the layer and game build are "
-          "in the large text");
+    Check(first.find("\"large_text\":\"larp 0.5.5 \xC2\xB7 1.0.2.1\"") != std::string::npos,
+          "the layer, its file version and the game build are in the large text");
 
     char notice[512] = {};
     lastNotice(notice, sizeof notice);

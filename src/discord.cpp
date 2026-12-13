@@ -5,12 +5,22 @@
 #include <cstring>
 
 #include "main.h"
+#include "pipe_name.h"
 
 namespace {
 
 constexpr uint32_t kMaxFrame = 1u << 20;
 
 void Log(const std::string& text) { logLine(("GTA6RPC: " + text).c_str()); }
+
+// Discord closes the pipe with a code and a message when it will not take the handshake ("Invalid Client ID"); say
+// what it said, once per distinct message so a wrong client id does not fill ViceHook.log.
+void LogRefusal(const std::string& json) {
+    static std::string last;
+    if (json == last) return;
+    last = json;
+    Log("Discord closed the connection: " + json);
+}
 
 std::string Escape(const std::string& in) {
     std::string out;
@@ -119,7 +129,7 @@ void DiscordRpc::Run() {
 bool DiscordRpc::Connect() {
     for (int i = 0; i < 10; i++) {
         wchar_t path[64];
-        swprintf(path, ARRAYSIZE(path), L"\\\\.\\pipe\\discord-ipc-%d", i);
+        swprintf(path, ARRAYSIZE(path), GTA6RPC_PIPE_PATH, i);
         pipe_ = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED,
                             nullptr);
         if (pipe_ != INVALID_HANDLE_VALUE) return true;
@@ -138,6 +148,11 @@ bool DiscordRpc::Connect() {
 void DiscordRpc::Disconnect() {
     if (pipe_ == INVALID_HANDLE_VALUE) return;
     SendFrame(2, "{}");
+    if (readPending_) {
+        CancelIoEx(pipe_, &readOverlapped_);
+        WaitForSingleObject(readEvent_, 1000);
+        readPending_ = false;
+    }
     CloseHandle(pipe_);
     pipe_ = INVALID_HANDLE_VALUE;
     incoming_.clear();
@@ -161,7 +176,10 @@ bool DiscordRpc::Handshake() {
         int op = 0;
         std::string json;
         while (PopFrame(incoming_, op, json)) {
-            if (op == 2) return false;
+            if (op == 2) {
+                LogRefusal(json);
+                return false;
+            }
             if (op == 3) {
                 SendFrame(4, json);
                 continue;
@@ -273,31 +291,39 @@ bool DiscordRpc::SendFrame(int op, const std::string& json) {
 
 bool DiscordRpc::ReadSome(DWORD timeoutMs, std::string* error) {
     if (pipe_ == INVALID_HANDLE_VALUE) return false;
-    char buf[4096];
-    OVERLAPPED ov = {};
-    ov.hEvent = readEvent_;
-    DWORD got = 0;
-    if (!ReadFile(pipe_, buf, sizeof buf, &got, &ov)) {
-        DWORD err = GetLastError();
-        if (err != ERROR_IO_PENDING) {
-            *error = "Discord closed the pipe (error " + std::to_string(err) + ")";
-            return false;
-        }
-        if (WaitForSingleObject(readEvent_, timeoutMs) != WAIT_OBJECT_0) {
-            CancelIoEx(pipe_, &ov);
-            WaitForSingleObject(readEvent_, 1000);
+    // The read is left pending across a timeout instead of cancelled: cancelling it throws away whatever Discord
+    // sent in the meantime, and a lost READY frame costs a whole reconnect.
+    if (!readPending_) {
+        std::memset(&readOverlapped_, 0, sizeof readOverlapped_);
+        readOverlapped_.hEvent = readEvent_;
+        DWORD got = 0;
+        if (ReadFile(pipe_, readBuffer_, sizeof readBuffer_, &got, &readOverlapped_)) {
+            if (got == 0) {
+                *error = "Discord closed the pipe";
+                return false;
+            }
+            incoming_.append(readBuffer_, got);
             return true;
         }
-        if (!GetOverlappedResult(pipe_, &ov, &got, FALSE)) {
-            *error = "Discord closed the pipe (error " + std::to_string(GetLastError()) + ")";
+        DWORD err = GetLastError();
+        if (err != ERROR_IO_PENDING) {
+            *error = "reading from Discord failed (error " + std::to_string(err) + ")";
             return false;
         }
-        got = static_cast<DWORD>(ov.InternalHigh);
+        readPending_ = true;
+    }
+    if (WaitForSingleObject(readEvent_, timeoutMs) != WAIT_OBJECT_0) return true;  // still pending, nothing lost
+    DWORD got = 0;
+    BOOL done = GetOverlappedResult(pipe_, &readOverlapped_, &got, FALSE);
+    readPending_ = false;
+    if (!done) {
+        *error = "reading from Discord failed (error " + std::to_string(GetLastError()) + ")";
+        return false;
     }
     if (got == 0) {
         *error = "Discord closed the pipe";
         return false;
     }
-    incoming_.append(buf, got);
+    incoming_.append(readBuffer_, got);
     return true;
 }

@@ -47,6 +47,9 @@ private:
     HANDLE pipe_ = INVALID_HANDLE_VALUE;
 
     std::string incoming_;
+    OVERLAPPED readOverlapped_ = {};
+    char readBuffer_[4096] = {};
+    bool readPending_ = false;
     std::mutex lock_;
     Activity pending_;
     bool hasPending_ = false;

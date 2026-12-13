@@ -18,8 +18,16 @@ if not defined VCINSTALLDIR (
 pushd "%~dp0"
 cl /nologo /LD /O2 /EHsc /MT /utf-8 /std:c++17 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN /I "..\..\SDK\inc" ^
   fakehook.cpp /Fo:fakehook.obj /Fe:ViceHook.dll || (popd & exit /b 1)
+rc /nologo /fo larpver.res larpver.rc || (popd & exit /b 1)
+cl /nologo /LD /O2 /EHsc /MT /DNDEBUG larpstub.cpp larpver.res /Fo:larpstub.obj /Fe:larp.exe || (popd & exit /b 1)
 cl /nologo /O2 /EHsc /MT /utf-8 /std:c++17 /W4 /WX /DNDEBUG /DNOMINMAX ^
   host.cpp /Fo:host.obj /Fe:smoketest.exe || (popd & exit /b 1)
-copy /y "..\..\build\GTA6RPC.asi" "GTA6RPC.asi" >nul
+rem The plugin under test, built from src\ with its own pipe name so a real Discord client is not in the way.
+if not exist asi mkdir asi
+cl /nologo /LD /O2 /EHsc /MT /W4 /WX /utf-8 /std:c++17 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN ^
+  /DGTA6RPC_TEST_PIPES /I "..\..\SDK\inc" ^
+  "..\..\src\config.cpp" "..\..\src\discord.cpp" "..\..\src\gamestate.cpp" "..\..\src\layer.cpp" ^
+  "..\..\src\plugin.cpp" "..\..\src\progress.cpp" "..\..\src\vhapi.cpp" ^
+  /Fo:asi\ /Fe:GTA6RPC.asi /link /LIBPATH:"..\..\SDK\lib" ViceHook.lib version.lib || (popd & exit /b 1)
 popd
-echo built tests\smoke\ViceHook.dll and smoketest.exe
+echo built tests\smoke\ViceHook.dll, smoketest.exe and GTA6RPC.asi

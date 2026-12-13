@@ -115,10 +115,11 @@ writes `build\GTA6RPC.asi`. It builds with `/W4 /WX`, the static C runtime, and 
 ## Test
 
 `tests/smoke` runs the plugin without the game: a stand-in `ViceHook.dll` answers the natives with a known game
-state, and a stand-in Discord client listens on `\\.\pipe\discord-ipc-0` and checks the frames that arrive.
+state, and a stand-in Discord client checks the frames that arrive. Its `build.bat` compiles the plugin again from
+`src/` with `-DGTA6RPC_TEST_PIPES`, which moves it to `\\.\pipe\gta6rpc-test-0`, so a real Discord client running
+on the same PC cannot answer instead.
 
 ```
-build.bat
 tests\smoke\build.bat
 cd tests\smoke
 smoketest.exe normal    x
