@@ -1,4 +1,4 @@
-// Version resource for the stand-in palmetto.exe: a fork's own exe, which is what the plugin reads the version from
+// Version resource for the stand-in minixs.exe: a fork's own exe, which is what the plugin reads the version from
 // when ViceHook's layer line names it.
 #include <winver.h>
 
@@ -15,9 +15,9 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "palmetto stand-in for the GTA6RPC smoke test"
+            VALUE "FileDescription", "minixs stand-in for the GTA6RPC smoke test"
             VALUE "FileVersion", "1.2.0.0"
-            VALUE "ProductName", "Palmetto"
+            VALUE "ProductName", "MiniXS"
             VALUE "ProductVersion", "1.2.0.0"
         END
     END

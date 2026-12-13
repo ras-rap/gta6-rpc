@@ -65,49 +65,80 @@ Rich Presence is per Discord application, and only you can make one, so the plug
 
 ## The layer button
 
-The card carries one button naming what you are running under, and it links to that project. There are two sources:
+The card carries one button naming what you are running under, and it links to that project. The names are the ones
+people use: `vodka`, `vodka-rdna`, `minixs`, `larp-amd`, `victory-rx580`, `thanos-larp`, `kestrel`, `smoothlarp`, and so
+on, 45 builds plus the five layer families (`larp`, `VODKA`, `darner`, `foxhound`, `VIctory`).
 
-- **A fork from [portwatch-vi.xyz](https://portwatch-vi.xyz/)'s tracker**, matched by name. The plugin looks for it in the
-  path of the exe it runs in (its folder is usually named after the fork) and in ViceHook's layer line, which names the
-  layer's exe. The longest name wins, so `palmetto` is named before `VIctory`, and `vodka` before the `larp-image-*.dll`
-  VODKA maps.
-- **A layer family** when no fork matched: `larp`, `VODKA`, `darner`, `foxhound`, `VIctory`.
+It comes from the Lab build list at <https://portwatch-vi.xyz/api/lab/builds>, and a build is only here if it is still
+being tested (`testing` or `held`), has a GitHub repository, and that repository answers today. A build with no
+repository (`gimmzy`), with only a nominated or retired entry, whose repository is gone (`larp-xmem` returns 404), or
+whose name is too short to tell apart gets **no button**: the card then shows no button at all.
 
-The tracker lists 37 efforts with a repository: 17 forks are below, the rest are gone. Eight are marked nuked (VIctory,
-VIctory-NVIDIA, DexNom, Zettrox, hyphennn's victory-fork, americas-recomp, Leonida, AnyXboxX) and 12 more answer 451 or
-404 today (Kelvaroq, Uilian, XCL, TuxBox, OpenScarlett, Xbox2Windows, GrandTheftXbox, SeriesX Emulator, XlaunchVI, Port
-of the Americas, Five Star Recomp, G6Recomp), so `gen_layers.py` leaves them out.
+Matching uses what the plugin can see: the path of the exe it runs in (the folder is usually named after the build) and
+ViceHook's layer line, which names the layer's exe. The longest name wins, which is what separates them:
+
+- `vodka-rdna` before `vodka`, and `vodka` before the `larp-image-*.dll` VODKA maps;
+- `minixs`, `larp-amd`, `larp-amd-rdna1`, `thanos-larp` and `kestrel-next` before `larp` and `victory`;
+- a build called `larp` (Smoothlarp) is matched by `smoothlarp`, since plain `larp` means the upstream layer.
 
 | Button | Links to |
 |---|---|
-| `ScarlettCompat` | https://github.com/SSTGxf/ScarlettCompat |
-| `OpenScarlett` | https://github.com/OpenCommunityEdition/OpenScarlett |
-| `NativeX-Runtime` | https://github.com/ProhorovIlja/NativeX-Runtime |
-| `AnyXboxSeries` | https://github.com/edupode/anyxboxseries |
-| `PercyScarlett` | https://github.com/rpatty-dev/PercyScarlett |
-| `scarlett-layer` | https://github.com/jadeowaowa/scarlett-layer |
-| `GTA6-BootTest` | https://github.com/OnlyMoisties/GTA6-BootTest |
-| `xbox-emulator` | https://github.com/omonkeyz/xbox-emulator |
-| `GTAVI-Recomp` | https://github.com/JamesCicada/GTAVI-Recomp |
-| `ScarlettX` | https://github.com/Freminet/ScarlettX |
-| `XValkyrie` | https://github.com/sammwyy/xvalkyrie |
-| `Palmetto` | https://github.com/luizwidmer/palmetto |
-| `Xbgtasix` | https://github.com/ljm-233/Xbgtasix |
-| `keylime` | https://github.com/ethan00013/keylime |
-| `AnyBox` | https://github.com/Dark3581/AnyBox |
-| `DedSec` | https://github.com/Hylanderry/DedSec |
-| `SCARAB` | https://github.com/p-portela/SCARAB |
-| `VODKA` | https://github.com/skuza-oss/vodka |
-| `Darner` | https://git.gtahub.st/TrustNo1/Darner |
+| `larp-amd-rx6000-21x9-custom` | https://github.com/Jarvis-69/larp-amd-rx6000-21x9-custom |
+| `hoopee-basado-en-victory` | https://github.com/josebas33223/hoopee-basado-en-victory |
+| `GTA-VI-PORT-LATOR` | https://github.com/liam281648-web/GTA-VI-PORT-LATOR |
+| `VIctory-SandBar` | https://github.com/SandBar-developer/VIctory-SandBar |
+| `victory-sauque1` | https://github.com/xavisauque1/victory-sauque1 |
+| `LimberDev-main` | https://github.com/rxmanocontact-del/LimberDev-main |
+| `ProjectMattia` | https://github.com/wehatemattia/ProjectMattia |
+| `DarlingLucia` | https://github.com/Praisser/DarlingLucia |
+| `Project-Kovak` | https://github.com/wagnur/Project-Kovak |
+| `larp-amd-rdna1` | https://github.com/my-git-mirrors/larp-amd-rdna1 |
+| `port-gellhorn` | https://github.com/luannzin/port-gellhorn |
+| `victory-bogdy` | https://github.com/ByBogdy/victory-bogdy |
+| `victory-rx580` | https://github.com/bymsec/victory-rx580 |
+| `DelusionFix` | https://github.com/DelusionalWizard/DelusionFix |
+| `VIctory-xmem` | https://github.com/lobomfz/VIctory-xmem |
+| `kestrel-next` | https://github.com/niansi12580/kestrel-next |
+| `Smoothlarp` | https://github.com/a76374915-coder/smoothlarp |
+| `clancy-larp` | https://github.com/ka1qux/clancy-larp |
+| `kilo-nvidia` | https://github.com/Kiloutre/kilo-nvidia |
+| `thanos-larp` | https://github.com/LovelyCrybaby/thanos-larp |
+| `hyperport` | https://github.com/mr-zetra/hyperport |
+| `miamiVice` | https://github.com/arshiatxd/miamiVice |
+| `vigilante` | https://github.com/vi-gilante/vigilante |
+| `vodka-rdna` | https://github.com/VGLALALA/vodka-rdna |
+| `JustCity` | https://github.com/JustNowaa/JustCity |
+| `K0rruptt` | https://github.com/Korruptt-cd/K0rruptt |
+| `LarpCity` | https://github.com/larpcity/larp |
+| `Palmline` | https://github.com/DismalWraps/Palmline |
+| `Port.live` | https://github.com/t11248729-crypto/Port.live |
+| `ReVive` | https://github.com/VictoryX-dev/Revive |
+| `VIvid-8GB` | https://github.com/Awakelol/VIvid-8GB |
+| `fatality` | https://github.com/MiguelSilva34/fatality |
 | `foxhound` | https://github.com/readmet3xt-lab/foxhound |
+| `sixmoon2` | https://github.com/srmooon/sixmoon2 |
+| `Flint-VI` | https://github.com/VexFlint/Flint-VI |
+| `Kestrel` | https://github.com/AGVibecoder/Kestrel |
 | `VIctory` | no page left to link |
+| `bandaid` | https://github.com/dasidk/bandaid |
+| `larp-amd` | https://github.com/iceboerg00/larp-amd |
+| `Darner` | https://git.gtahub.st/TrustNo1/Darner |
+| `MiniXS` | https://github.com/Androtim/MiniXS |
+| `ravana` | https://github.com/iamsandakelum/ravana |
+| `yotikz` | https://github.com/Kosko4578/yotikz |
+| `Boxon` | https://github.com/CaullenOmdahl/Boxon |
+| `VI-AIO` | https://github.com/elaaabozak/VI-AIO |
+| `VODKA` | https://github.com/skuza-oss/vodka |
+| `ctavi` | https://github.com/hacktymusprime/ctavi |
 | `larp` | https://github.com/larpcity/larp |
+| `nocx` | https://github.com/wtalal7025/nocx |
+| `vcrr` | https://github.com/sh4rron/vcrr |
 
 The version after the name comes from the file version of the exe the layer line names. `vodka.exe` carries none, so
 VODKA's own `vodka-launcher.exe` in the same folder is used, which reports `0.7.0`.
 
-`src/layers.inc` is generated; `python tools/gen_layers.py` rebuilds it from the tracker, drops the entries whose
-repository no longer answers, and needs nothing installed.
+`src/layers.inc` is generated; `python tools/gen_layers.py` reads the live build list, checks each repository and
+rewrites it (`--no-check` skips the fetch, `--file tools/portwatch-builds.json` uses the saved copy in `tools/`).
 
 ## GTA6RPC.ini
 
@@ -184,8 +215,8 @@ smoketest.exe fork
 ```
 
 It checks the handshake, the payload (lead, chapter, mission, clock, finished missions, the layer button), the PONG
-answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`, that a fork
-from the tracker is linked instead of the layer under it,
+answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`, that a Lab
+build (MiniXS) is linked instead of the layer under it,
 that a clock change inside the refresh window is held back and then sent, that the presence comes back after Discord
 hangs up, that a missing `GTA6RPC.ini` is written from the template, and that nothing is sent while `clientId` is
 empty. What it cannot check is the game itself: the natives, the flow and the layer are stand-ins.

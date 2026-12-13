@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Generate src/layers.inc: which runtimes get a presence button, and where each one lives.
+"""Generate src/layers.inc: which builds get a presence button, and where each one lives.
 
-The list comes from portwatch-vi.xyz's tracker (data/tracker.json in 4lwayz/portwatch-vi): every effort with a
-repository that has not been nuked (taken down or retired). An effort is matched by name against what the plugin can
-see at run time, so the aliases have to be distinctive: a fork whose folder or exe is named after it wins, and the
-layer families (larp, VODKA, darner, VIctory, foxhound) only match when nothing more specific does.
+The names people know are the Lab's build names (vodka, vodka-rdna, minixs, larp-amd, ...), so this reads the builds
+portwatch-vi.xyz keeps scores for, keeps the ones still being tested (not retired, not only nominated) that have a
+GitHub repository answering today, and matches each by name against what the plugin can see at run time: the path of
+the exe it runs in (the folder is usually named after the build) and ViceHook's layer line, which names the layer's
+exe. A build with no repository, or whose name is too short to tell apart, gets no button.
 
-    python tools/gen_layers.py                 # fetch the tracker, keep every effort that answers
-    python tools/gen_layers.py --file t.json   # use a saved copy
-    python tools/gen_layers.py --no-check       # skip the HTTP check (offline)
+    python tools/gen_layers.py                 # read the live build list, check every repository
+    python tools/gen_layers.py --file b.json   # use a saved copy of /api/lab/builds
+    python tools/gen_layers.py --no-check      # skip the HTTP check (offline)
 """
 
 import argparse
@@ -19,16 +20,16 @@ import sys
 import urllib.error
 import urllib.request
 
-TRACKER = "https://raw.githubusercontent.com/4lwayz/portwatch-vi/main/data/tracker.json"
+BUILDS = "https://portwatch-vi.xyz/api/lab/builds"
 OUT = "src/layers.inc"
 
 # Aliases shorter than this are too easy to hit by accident, except for these, which are unmistakable and cannot occur
 # inside the hex of a module or image name.
 MIN_ALIAS = 5
-SHORT_ALIASES = {"xcl"}
+SHORT_ALIASES = {"cnf", "nocx", "vcrr"}
 
-# The layer families, matched only when no fork did. VODKA first: it maps the game as larp-image-*.dll, so a "larp"
-# alias would otherwise claim a VODKA run.
+# The layer families, which claim their names first: a build called "larp" is then matched by its own repo name
+# ("smoothlarp") and the plain word keeps meaning the upstream larp everyone starts from.
 FAMILIES = [
     ("vodka", "VODKA", "https://github.com/skuza-oss/vodka"),
     ("darner", "Darner", "https://git.gtahub.st/TrustNo1/Darner"),
@@ -36,6 +37,8 @@ FAMILIES = [
     ("victory", "VIctory", ""),  # Marvisak/VIctory is gone (HTTP 451), so there is nothing to link
     ("larp", "larp", "https://github.com/larpcity/larp"),
 ]
+
+LIVE_STATUSES = {"testing", "held"}
 
 
 def normalize(text):
@@ -63,71 +66,65 @@ def reachable(url):
         return False
 
 
-def label_for(name, repo_name):
-    """The project's own name when it fits a Discord button, else its repository name."""
-    name = (name or repo_name).strip()
-    return name if len(name) <= 20 else repo_name
-
-
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--file", help="read the tracker from this file instead of the URL")
+    parser.add_argument("--file", help="read the build list from this file instead of the API")
     parser.add_argument("--no-check", action="store_true", help="do not check that each repository still answers")
     parser.add_argument("--out", default=OUT)
     args = parser.parse_args()
 
     if args.file:
         with open(args.file, encoding="utf-8") as handle:
-            tracker = json.load(handle)
+            builds = json.load(handle)["builds"]
     else:
-        with urllib.request.urlopen(TRACKER, timeout=30) as response:
-            tracker = json.load(response)
+        with urllib.request.urlopen(BUILDS, timeout=30) as response:
+            builds = json.load(response)["builds"]
 
-    efforts = [e for e in tracker.get("efforts", []) if e.get("repo") and not e.get("nuked")]
+    used = {alias for alias, _, _ in FAMILIES}
     entries = []
-    for effort in efforts:
-        repo = effort["repo"]
-        repo_name = repo.split("/")[-1]
+    for build in builds:
+        if build.get("status") not in LIVE_STATUSES:
+            continue
+        repo = (build.get("repo") or "").strip()
+        if not repo:
+            print(f"  {build['id']}: no repository, no button", file=sys.stderr)
+            continue
+        url = repo_url(repo)
+        if "github.com/" not in url:
+            print(f"  {url}: not on GitHub, no button", file=sys.stderr)
+            continue
         aliases = set()
-        for candidate in (effort.get("id", ""), effort.get("name", ""), repo_name):
+        for candidate in (build.get("id", ""), build.get("name", ""), repo.split("/")[-1]):
             key = normalize(candidate)
             if len(key) >= MIN_ALIAS or key in SHORT_ALIASES:
                 aliases.add(key)
+        aliases -= used
         if not aliases:
+            print(f"  {build['id']}: nothing left to tell it apart by, no button", file=sys.stderr)
             continue
-        url = repo_url(repo)
+        label = build.get("name") or build["id"]
+        if len(label) > 32:
+            label = build["id"]
         if not args.no_check and not reachable(url):
             continue
-        entries.append({
-            "aliases": sorted(aliases, key=len, reverse=True),
-            "label": label_for(effort.get("name"), repo_name),
-            "url": url,
-        })
+        used |= aliases
+        entries.append({"aliases": sorted(aliases, key=len, reverse=True), "label": label, "url": url})
 
-    # Longest alias first: the first alias found in what the plugin sees is the most specific one. The families come
-    # last, so a fork always wins over the layer underneath it.
+    # Longest alias first: the first alias found in what the plugin sees is the most specific one, so a build is named
+    # before the layer family it is built on.
     entries.sort(key=lambda entry: (-len(entry["aliases"][0]), entry["label"]))
+    families = [{"aliases": [alias], "label": label, "url": url} for alias, label, url in FAMILIES]
 
-    # Two projects can share an alias (OpenScarlett and its Community Edition did); one alias names one project, so
-    # the entry that comes first keeps it and the other is left with its remaining aliases.
-    used, unique = set(), []
-    for entry in entries:
-        aliases = [alias for alias in entry["aliases"] if alias not in used]
-        if not aliases:
-            print(f"  {entry['label']}: no alias left of its own, dropped", file=sys.stderr)
-            continue
-        used.update(aliases)
-        unique.append({**entry, "aliases": aliases})
-    entries = unique
-    families = [{"aliases": [key], "label": label, "url": url} for key, label, url in FAMILIES]
+    rows = [(alias, entry["label"], entry["url"]) for entry in entries + families for alias in entry["aliases"]]
+    rows.sort(key=lambda row: (-len(row[0]), row[1]))  # longest alias first: that is the order the plugin reads
 
     lines = [
-        "// Generated by tools/gen_layers.py from portwatch-vi.xyz's tracker: do not edit.",
+        "// Generated by tools/gen_layers.py from portwatch-vi.xyz's Lab builds: do not edit.",
         "//",
-        "// Every runtime in the tracker that still answers gets a button, matched by name against the layer's folder,",
-        "// its exe and ViceHook's layer line. Longer aliases win, so a fork is named before the layer under it; the",
-        "// families come last.",
-        f"// Tracker updated {tracker.get('updated', 'unknown')}; {len(entries)} forks and {len(families)} families.",
+        "// Each build still being tested that has a GitHub repository answering today gets a button, matched by name",
+        "// against the layer's folder, its exe and ViceHook's layer line. Longer aliases win, so vodka-rdna is named",
+        "// before vodka; the layer families come last.",
+        f"// {len(entries)} builds and {len(families)} families, {datetime.date.today().isoformat()}.",
         "#pragma once",
         "",
         "struct LayerLink {",
@@ -138,18 +135,16 @@ def main():
         "",
         "inline const LayerLink kLayerLinks[] = {",
     ]
-    for entry in entries + families:
-        for alias in entry["aliases"]:
-            lines.append(f'    {{"{alias}", "{entry["label"]}", "{entry["url"]}"}},')
+    for alias, label, url in rows:
+        lines.append(f'    {{"{alias}", "{label}", "{url}"}},')
     lines += [
         "};",
-        f"inline constexpr unsigned kLayerLinkCount = sizeof(kLayerLinks) / sizeof(kLayerLinks[0]);",
+        "inline constexpr unsigned kLayerLinkCount = sizeof(kLayerLinks) / sizeof(kLayerLinks[0]);",
         "",
     ]
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines))
-    print(f"wrote {args.out}: {len(entries)} forks, {len(lines)} lines, "
-          f"{datetime.date.today().isoformat()}")
+    print(f"wrote {args.out}: {len(entries)} builds, {len(entries) + len(families)} buttons")
 
 
 if __name__ == "__main__":

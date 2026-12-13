@@ -123,7 +123,7 @@ VH_API int getLayerName(char* out, int cap) {
     const bool vodka = GetEnvironmentVariableA("FAKE_LAYER_VODKA", nullptr, 0) > 0;
     const bool fork = GetEnvironmentVariableA("FAKE_LAYER_FORK", nullptr, 0) > 0;
     const char* name = vodka ? "larp (vodka.exe; game image larp-image-b99f876b74d4a77f.dll)"
-                      : fork  ? "VIctory (palmetto.exe; game image victory-image-1a2b3c4d5e6f.dll)"
+                      : fork  ? "larp (minixs.exe; game image larp-image-1a2b3c4d5e6f.dll)"
                               : "larp (larp.exe; game image larp-image-test.dll)";
     snprintf(out, static_cast<size_t>(cap), "%s", name);
     return static_cast<int>(std::strlen(name));
