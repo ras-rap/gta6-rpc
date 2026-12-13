@@ -10,8 +10,9 @@ struct Activity {
     std::string details;
     std::string state;
     std::string largeImage;
-    std::string largeText;
     std::string smallImage;
+    std::string buttonLabel;  // one link button, used for the layer's page
+    std::string buttonUrl;
     int64_t startMs = 0;  // session start, epoch milliseconds; 0 shows no elapsed time
 };
 

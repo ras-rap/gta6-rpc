@@ -118,7 +118,11 @@ VH_API void logLine(const char* utf8) { FakeLog("%s", utf8 ? utf8 : ""); }
 VH_API void* getGameBase() { return nullptr; }
 VH_API int getNativeCount() { return 6820; }
 VH_API int getLayerName(char* out, int cap) {
-    const char* name = "larp (larp.exe; game image larp-image-test.dll)";
+    // What ViceHook 0.7.0 and newer print. VODKA maps the game as larp-image-*.dll too, so "vodka" only shows in
+    // the exe part of the line.
+    const bool vodka = GetEnvironmentVariableA("FAKE_LAYER_VODKA", nullptr, 0) > 0;
+    const char* name = vodka ? "larp (vodka.exe; game image larp-image-b99f876b74d4a77f.dll)"
+                             : "larp (larp.exe; game image larp-image-test.dll)";
     snprintf(out, static_cast<size_t>(cap), "%s", name);
     return static_cast<int>(std::strlen(name));
 }

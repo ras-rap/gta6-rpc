@@ -25,7 +25,8 @@ constexpr uint64_t kIsPedMale = 0x8B7745B99260A055ull;
 constexpr DWORD kTickMs = 250;
 constexpr DWORD kMissionPollMs = 10000;   // each poll reads the flow with heap scans on the game's script thread
 constexpr DWORD kFinishedPollMs = 60000;
-constexpr size_t kMaxText = 128;  // Discord's limit for details and state
+constexpr size_t kMaxText = 128;         // Discord's limit for details and state
+constexpr size_t kMaxButtonLabel = 32;   // Discord's limit for a button's label
 
 Config g_config;
 LayerInfo g_layer;
@@ -63,9 +64,20 @@ std::string CharacterName(const GameState& state) {
     return state.male ? "Jason" : "Lucia";
 }
 
-std::string LayerText() {
-    std::string text = g_layer.name.empty() ? "unknown layer" : g_layer.name;
+// "VODKA 0.7.0": the layer as its project is called, with the version its exe carries when it carries one.
+std::string LayerLabel() {
+    std::string text;
+    if (!g_layer.label.empty())
+        text = g_layer.label;
+    else
+        text = g_layer.name.empty() ? "unknown layer" : g_layer.name;
     if (!g_layer.version.empty()) text += " " + g_layer.version;
+    return text;
+}
+
+// What the corner notice and ViceHook.log say: the label and the game build.
+std::string LayerText() {
+    std::string text = LayerLabel();
     if (!g_layer.gameBuild.empty()) text += " \xC2\xB7 " + g_layer.gameBuild;
     return text;
 }
@@ -89,12 +101,14 @@ Activity BuildActivity(const GameState& state) {
     if (g_config.showProgress && story.available && story.total > 0)
         activity.state += " \xC2\xB7 " + std::to_string(story.done) + "/" + std::to_string(story.total) + " missions";
     activity.largeImage = g_config.largeImage;
-    activity.largeText = LayerText();
     activity.smallImage = g_config.smallImage;
+    if (!g_layer.url.empty()) {  // the layer's project page: one image, one button, no per-layer asset to upload
+        activity.buttonLabel = LayerLabel().substr(0, kMaxButtonLabel);
+        activity.buttonUrl = g_layer.url;
+    }
     activity.startMs = g_sessionStartMs;
     activity.details = Clip(activity.details);
     activity.state = Clip(activity.state);
-    activity.largeText = Clip(activity.largeText);
     return activity;
 }
 

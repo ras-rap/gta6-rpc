@@ -20,6 +20,9 @@ cl /nologo /LD /O2 /EHsc /MT /utf-8 /std:c++17 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_
   fakehook.cpp /Fo:fakehook.obj /Fe:ViceHook.dll || (popd & exit /b 1)
 rc /nologo /fo larpver.res larpver.rc || (popd & exit /b 1)
 cl /nologo /LD /O2 /EHsc /MT /DNDEBUG larpstub.cpp larpver.res /Fo:larpstub.obj /Fe:larp.exe || (popd & exit /b 1)
+rc /nologo /fo vodkalauncher.res vodkalauncher.rc || (popd & exit /b 1)
+cl /nologo /LD /O2 /EHsc /MT /DNDEBUG larpstub.cpp /Fo:vodkastub.obj /Fe:vodka.exe || (popd & exit /b 1)
+cl /nologo /LD /O2 /EHsc /MT /DNDEBUG larpstub.cpp vodkalauncher.res /Fo:vodkalauncher.obj /Fe:vodka-launcher.exe || (popd & exit /b 1)
 cl /nologo /O2 /EHsc /MT /utf-8 /std:c++17 /W4 /WX /DNDEBUG /DNOMINMAX ^
   host.cpp /Fo:host.obj /Fe:smoketest.exe || (popd & exit /b 1)
 rem The plugin under test, built from src\ with its own pipe name so a real Discord client is not in the way.

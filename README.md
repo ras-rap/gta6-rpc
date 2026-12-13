@@ -6,10 +6,11 @@ Discord Rich Presence for Grand Theft Auto VI story mode, as a ViceHook `.asi` p
 Playing Grand Theft Auto VI
 Jason · Chapter 2
 Lab Fees · 14:32 · 47/148 missions
+[ VODKA 0.7.0 ]                      <- one button, linking to the layer's page
 ```
 
-Hovering the large image adds the layer: `larp 0.5.5 · 1.0.2.1`. Discord shows the elapsed time under it, counted
-from the moment the game process started.
+Discord shows the elapsed time under the card, counted from the moment the game process started. One image asset is
+all the card needs: the layer is a button, not a picture, so nothing has to be uploaded per fork.
 
 | Shown | Where it comes from |
 |---|---|
@@ -19,15 +20,18 @@ from the moment the game process started.
 | in-game clock | `GET_CLOCK_HOURS`, `GET_CLOCK_MINUTES` |
 | finished missions | the flow's finished nodes, counted over the 148 distinct mission names in it |
 | driving or on foot | `IS_PED_IN_ANY_VEHICLE` |
-| layer, its version, game build | ViceHook's `getLayerName`, the layer exe's file version, `getGameVersion` |
+| layer and its version, the button | ViceHook's `getLayerName`, the layer exe's file version, the table below |
+| game build | `getGameVersion` (notice, log and About only) |
 | elapsed time | the game process's creation time |
 
 ## Requirements
 
 - GTA VI story mode on the Xbox Series build **1.0.2.1** (`game_scarlett_master.exe`) under VIctory, darner, larp,
   VODKA or a fork of them.
-- **ViceHook 0.7.0 or newer** for the layer name, 0.6.0 for the mission and progress lines. Older builds load the
-  plugin too: it looks the newer exports up with `GetProcAddress` and simply leaves those lines out.
+- **ViceHook 0.9.0** (the current release): the layer name and its button come from `getLayerName`, which arrived in
+  0.7.0 and ships in 0.9.0. On an older ViceHook, such as 0.6.1, the card still works but shows no layer line and no
+  button: the plugin looks the newer exports up with `GetProcAddress` instead of refusing to load. `flowRun` (the
+  mission and progress parts) is in 0.6.0 and later.
 - Discord's desktop client, running on the same PC.
 
 ## Install
@@ -39,7 +43,9 @@ from the moment the game process started.
    |---|---|
    | VIctory and its forks | `%LOCALAPPDATA%\victory\mods` |
    | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
-   | larp, VODKA | the `mods` folder beside `larp.exe` / `vodka.exe`, or the one ViceHook's `install.bat` found |
+   | larp | the `mods` folder beside `larp.exe`, or `%LARP_MODS_DIR%` |
+   | VODKA | `%LOCALAPPDATA%\VODKA\mods` (that is where VODKA's own installer puts `vodka.exe`), or the folder in
+     `LARP_MODS_DIR` |
 
 3. Start the game, or press **Insert** in game to reload every plugin. The plugin writes `GTA6RPC.ini` there on its
    first run and says so in a corner notice: `GTA6RPC: set clientId in GTA6RPC.ini (larp · 1.0.2.1)`.
@@ -56,6 +62,25 @@ Rich Presence is per Discord application, and only you can make one, so the plug
 3. Optional: under **Rich Presence → Art Assets**, upload an image with the key `gta6` (the large one). Set
    `largeImage=` to another key, or to empty for no image. With an image set, hover it to see the layer line; without
    one Discord ignores the text beside it, and the layer only appears in the corner notice and in `ViceHook.log`.
+
+## The layer button
+
+| ViceHook says | Button | Links to |
+|---|---|---|
+| `VODKA`, `vodka.exe` | `VODKA 0.7.0` | https://github.com/skuza-oss/vodka |
+| `darner` | `Darner <version>` | https://git.gtahub.st/TrustNo1/Darner |
+| `foxhound` | `foxhound <version>` | https://github.com/readmet3xt-lab/foxhound |
+| `larp` | `larp <version>` | https://github.com/larpcity/larp |
+| `VIctory`, `victory.exe` | none | no page is left: GitHub removed `Marvisak/VIctory` in Take-Two's December notice (HTTP 451) |
+| anything else | none | |
+
+The version comes from the layer exe's file version. `vodka.exe` carries none, so VODKA's own `vodka-launcher.exe` in
+the same folder is used, which reports `0.7.0`. VODKA also names the game image `larp-image-*.dll`, so `vodka` is
+matched before `larp` in ViceHook's line: a VODKA card says VODKA.
+
+The links were checked on 2026-12-13 and come from the projects themselves (VODKA's README links larp, Darner and
+itself) and from [portwatch-vi.xyz](https://portwatch-vi.xyz/), which tracks these builds and their repos. Change
+`src/layers.inc` to point a button somewhere else.
 
 ## GTA6RPC.ini
 
@@ -127,9 +152,11 @@ smoketest.exe normal
 smoketest.exe noflow
 smoketest.exe noini
 smoketest.exe reconnect
+smoketest.exe vodka
 ```
 
-It checks the handshake, the payload (lead, chapter, mission, clock, finished missions, layer line), the PONG answer,
+It checks the handshake, the payload (lead, chapter, mission, clock, finished missions, the layer button), the PONG
+answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`,
 that a clock change inside the refresh window is held back and then sent, that the presence comes back after Discord
 hangs up, that a missing `GTA6RPC.ini` is written from the template, and that nothing is sent while `clientId` is
 empty. What it cannot check is the game itself: the natives, the flow and the layer are stand-ins.

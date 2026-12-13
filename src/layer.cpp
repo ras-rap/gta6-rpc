@@ -9,20 +9,27 @@
 #include <vector>
 
 #include "config.h"
+#include "layers.inc"
 #include "vhapi.h"
 
 namespace {
 
 constexpr uint32_t kSeriesBuild = 1794606036u;  // game_scarlett_master.exe, version 1.0.2.1
 
-// Every layer runs the game as its own exe, so the version to report is the one of that module.
-const wchar_t* const kLayerExes[] = {L"larp.exe", L"vodka.exe", L"darner.exe", L"victory.exe", L"foxhound.exe"};
+// Each layer runs the game as its own exe, so that module carries the version to report.
+const wchar_t* const kLayerExes[] = {L"vodka.exe", L"larp.exe", L"darner.exe", L"victory.exe", L"foxhound.exe"};
 
-// <major>.<minor>[.<build>[.<revision>]], the trailing zero fields dropped: 0.5.5.0 -> "0.5.5".
+std::string Lower(std::string text) {
+    for (char& c : text) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    return text;
+}
+
+// <major>.<minor>.<build>[.<revision>], a zero revision dropped: 0.7.0.0 -> "0.7.0". The build field stays even
+// when it is 0, because that is how the projects write their own versions.
 std::string FormatVersion(DWORD ms, DWORD ls) {
     const DWORD fields[4] = {HIWORD(ms), LOWORD(ms), HIWORD(ls), LOWORD(ls)};
-    int last = 3;
-    while (last > 1 && fields[last] == 0) last--;
+    int last = 2;
+    if (fields[3] != 0) last = 3;
     std::string out;
     for (int i = 0; i <= last; i++) {
         if (i) out += '.';
@@ -42,6 +49,19 @@ std::string FileVersionOf(const std::wstring& path) {
         return {};
     if (info->dwSignature != 0xFEEF04BD) return {};
     return FormatVersion(info->dwFileVersionMS, info->dwFileVersionLS);
+}
+
+// vodka.exe carries no version resource; the launcher beside it does, and it is the same release.
+std::string VersionFromLauncher(const std::wstring& exePath) {
+    size_t slash = exePath.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return {};
+    const std::wstring pattern = exePath.substr(0, slash + 1) + L"*-launcher.exe";
+    WIN32_FIND_DATAW found = {};
+    HANDLE search = FindFirstFileW(pattern.c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE) return {};
+    std::string version = FileVersionOf(exePath.substr(0, slash + 1) + found.cFileName);
+    FindClose(search);
+    return version;
 }
 
 std::vector<std::pair<std::wstring, std::wstring>> LoadedModules() {
@@ -65,16 +85,24 @@ std::vector<std::pair<std::wstring, std::wstring>> LoadedModules() {
     return modules;
 }
 
-std::string LayerVersion(const std::string& layerName) {
-    const std::wstring wantPrefix = Widen(layerName);
-    for (const auto& [base, path] : LoadedModules()) {
-        std::string version = FileVersionOf(path);
-        if (version.empty()) continue;
-        for (const wchar_t* exe : kLayerExes)
-            if (_wcsicmp(base.c_str(), exe) == 0) return version;
-        if (!wantPrefix.empty() && _wcsnicmp(base.c_str(), wantPrefix.c_str(), wantPrefix.size()) == 0) return version;
+std::string LayerVersion() {
+    const auto modules = LoadedModules();
+    for (const wchar_t* exe : kLayerExes) {
+        for (const auto& [base, path] : modules) {
+            if (_wcsicmp(base.c_str(), exe) != 0) continue;
+            std::string version = FileVersionOf(path);
+            if (version.empty()) version = VersionFromLauncher(path);
+            if (!version.empty()) return version;
+        }
     }
     return {};
+}
+
+const LayerLink* FindLayerLink(const std::string& detail) {
+    const std::string lower = Lower(detail);
+    for (const LayerLink& link : kLayerLinks)
+        if (lower.find(link.key) != std::string::npos) return &link;
+    return nullptr;
 }
 
 std::string GameBuild() {
@@ -97,7 +125,11 @@ LayerInfo DetectLayer() {
         size_t cut = info.detail.find(" (");
         info.name = info.detail.substr(0, cut == std::string::npos ? info.detail.size() : cut);
     }
-    info.version = LayerVersion(info.name);
+    if (const LayerLink* link = FindLayerLink(info.detail)) {
+        info.label = link->label;
+        info.url = link->url;
+    }
+    info.version = LayerVersion();
     info.gameBuild = GameBuild();
     return info;
 }

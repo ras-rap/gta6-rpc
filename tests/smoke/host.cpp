@@ -5,6 +5,7 @@
 //   smoketest.exe noflow      the flow cannot be read (another game build, or an older ViceHook)
 //   smoketest.exe noini       no GTA6RPC.ini and no client id yet
 //   smoketest.exe reconnect   Discord hangs up after the first presence and the plugin has to come back
+//   smoketest.exe vodka       VODKA: larp-image-*.dll as the game image, vodka.exe as the layer exe
 #include <windows.h>
 
 #include <chrono>
@@ -139,8 +140,9 @@ int main(int argc, char** argv) {
     const bool noFlow = mode == "noflow";
     const bool noIni = mode == "noini";
     const bool reconnect = mode == "reconnect";
-    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect)) {
-        printf("usage: smoketest.exe normal|noflow|noini|reconnect\n");
+    const bool vodka = mode == "vodka";
+    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect && !vodka)) {
+        printf("usage: smoketest.exe normal|noflow|noini|reconnect|vodka\n");
         return 2;
     }
 
@@ -151,8 +153,11 @@ int main(int argc, char** argv) {
     SetCurrentDirectoryW(folder.c_str());
     SetDllDirectoryW(folder.c_str());
     if (noFlow) SetEnvironmentVariableW(L"FAKE_NO_FLOW", L"1");
-    // A stand-in layer exe, named and versioned like larp: the plugin reads its file version for the layer line.
+    if (vodka) SetEnvironmentVariableW(L"FAKE_LAYER_VODKA", L"1");
+    // Stand-in layer exes: larp.exe carries a version of its own, vodka.exe does not and only the launcher beside it
+    // does, which is how VODKA ships.
     Check(LoadLibraryW(L"larp.exe") != nullptr, "the stand-in layer exe loads");
+    if (vodka) Check(LoadLibraryW(L"vodka.exe") != nullptr, "the stand-in VODKA exe loads");
 
     const std::wstring iniPath = folder + L"\\GTA6RPC.ini";
     DeleteFileW(iniPath.c_str());
@@ -246,14 +251,17 @@ int main(int argc, char** argv) {
     Check(first.find("\"pid\":" + std::to_string(GetCurrentProcessId())) != std::string::npos,
           "the activity names this process");
     Check(first.find("\"timestamps\":{\"start\":") != std::string::npos, "the activity carries a session start");
-    Check(first.find("\"large_text\":\"larp 0.5.5 \xC2\xB7 1.0.2.1\"") != std::string::npos,
-          "the layer, its file version and the game build are in the large text");
 
     char notice[512] = {};
     lastNotice(notice, sizeof notice);
     Check(std::strstr(notice, "GTA6RPC") != nullptr, "the start notice is shown in game", notice);
 
-    if (reconnect) {
+    if (vodka) {
+        Check(first.find("\"buttons\":[{\"label\":\"VODKA 0.7.0\",\"url\":\"https://github.com/skuza-oss/vodka\"}]") !=
+                  std::string::npos,
+              "VODKA wins over the larp image name, and its launcher's version is used", first);
+        Check(first.find("\"large_text\"") == std::string::npos, "no layer text is left to need an asset per layer", first);
+    } else if (reconnect) {
         Check(WaitFor([&] {
                   std::lock_guard<std::mutex> guard(discord.lock);
                   return discord.activities.size() >= 2;
@@ -271,6 +279,9 @@ int main(int argc, char** argv) {
         Check(first.find("\"state\":\"Free roam \xC2\xB7 14:32\"") != std::string::npos, "no progress without the "
               "flow", first);
     } else {
+        Check(first.find("\"buttons\":[{\"label\":\"larp 0.5.5\",\"url\":\"https://github.com/larpcity/larp\"}]") !=
+                  std::string::npos,
+              "the layer button carries the project's page", first);
         Check(first.find("\"details\":\"Jason \xC2\xB7 Chapter 2\"") != std::string::npos,
               "the lead and the chapter are in the details", first);
         Check(first.find("\"state\":\"Lab Fees \xC2\xB7 14:32 \xC2\xB7 3/148 missions\"") != std::string::npos,

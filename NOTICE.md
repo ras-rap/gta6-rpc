@@ -21,6 +21,12 @@ there too.
 titles, kinds and chapters of the 182 named missions in build 1.0.2.1. The two leads' model keys are from ViceHook's
 `docs/research/player-model.md`.
 
+## Layer pages
+
+`src/layers.inc` links each layer to its own project page. Those URLs are the projects' own (VODKA's README links
+larp, Darner and VODKA itself) and [portwatch-vi.xyz](https://portwatch-vi.xyz/), a community tracker of these
+builds. No content from either is copied here, only the links.
+
 ## Discord Rich Presence
 
 The Discord IPC protocol (named pipe, op-0 handshake, op-1 `SET_ACTIVITY`, op-3/op-4 ping) is implemented here from
