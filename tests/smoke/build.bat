@@ -1,0 +1,25 @@
+@echo off
+rem Builds the stand-in ViceHook.dll, the host, and copies the plugin beside them. Run build.bat at the root first.
+setlocal enabledelayedexpansion
+if not defined VCINSTALLDIR (
+  set "VCVARS="
+  for %%d in (
+    "%ProgramFiles%\Microsoft Visual Studio\2022\Community"
+    "%ProgramFiles%\Microsoft Visual Studio\2022\Professional"
+    "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise"
+    "%ProgramFiles%\Microsoft Visual Studio\2022\BuildTools"
+  ) do if exist "%%~d\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=%%~d\VC\Auxiliary\Build\vcvars64.bat"
+  if not defined VCVARS (
+    echo Visual Studio 2022 with the C++ workload was not found.
+    exit /b 1
+  )
+  call "!VCVARS!" >nul
+)
+pushd "%~dp0"
+cl /nologo /LD /O2 /EHsc /MT /utf-8 /std:c++17 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN /I "..\..\SDK\inc" ^
+  fakehook.cpp /Fo:fakehook.obj /Fe:ViceHook.dll || (popd & exit /b 1)
+cl /nologo /O2 /EHsc /MT /utf-8 /std:c++17 /W4 /WX /DNDEBUG /DNOMINMAX ^
+  host.cpp /Fo:host.obj /Fe:smoketest.exe || (popd & exit /b 1)
+copy /y "..\..\build\GTA6RPC.asi" "GTA6RPC.asi" >nul
+popd
+echo built tests\smoke\ViceHook.dll and smoketest.exe

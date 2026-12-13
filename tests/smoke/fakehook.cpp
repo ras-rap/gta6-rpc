@@ -1,0 +1,159 @@
+// A stand-in ViceHook.dll for the smoke test: exports the same names, answers the natives the plugin reads, and
+// hands the registered script to the host. Never shipped.
+#define VICEHOOK_BUILDING 1
+#include "main.h"
+
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace {
+
+void (*g_script)(void) = nullptr;
+uint64_t g_ret[16];
+uint64_t g_native = 0;
+int g_hour = 14;
+int g_minute = 32;
+bool g_noFlow = false;
+char g_notice[512];
+
+void FakeLog(const char* fmt, ...) {
+    char line[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof line, fmt, args);
+    va_end(args);
+    FILE* f = nullptr;
+    if (fopen_s(&f, "FakeViceHook.log", "a") == 0 && f) {
+        fprintf(f, "%s\n", line);
+        fclose(f);
+    }
+}
+
+}  // namespace
+
+VH_API void scriptRegister(HMODULE, void (*main)()) { g_script = main; }
+VH_API void scriptUnregister(HMODULE) { g_script = nullptr; }
+VH_API void scriptWait(DWORD ms) { Sleep(ms ? ms : 1); }
+VH_API void nativeInit(uint64_t id) { g_native = id; }
+VH_API void nativePush64(uint64_t) {}
+VH_API uint64_t* nativeCall() {
+    std::memset(g_ret, 0, sizeof g_ret);
+    switch (g_native) {
+        case 0x6471F11FF69D8A77ull:  // PLAYER_PED_ID
+            g_ret[0] = 1;
+            g_ret[1] = 2;
+            break;
+        case 0x6DEF2C9A2589560Cull:  // GET_ENTITY_MODEL
+            g_ret[0] = 0x6B13B6B43F959856ull;
+            break;
+        case 0x8B7745B99260A055ull:  // IS_PED_MALE
+            g_ret[0] = 1;
+            break;
+        case 0xE2DA35F466854298ull:  // IS_PED_IN_ANY_VEHICLE
+            g_ret[0] = 0;
+            break;
+        case 0x3D4E6E6637D30DF7ull:  // GET_CLOCK_HOURS
+            g_ret[0] = static_cast<uint64_t>(g_hour);
+            break;
+        case 0x47DC2440B1E9DDCEull:  // GET_CLOCK_MINUTES
+            g_ret[0] = static_cast<uint64_t>(g_minute);
+            break;
+        default:
+            break;
+    }
+    return g_ret;
+}
+VH_API BOOL nativeExists(uint64_t id) { return id == 0x8B7745B99260A055ull ? TRUE : FALSE; }
+
+VH_API void keyboardHandlerRegister(KeyboardHandler) {}
+VH_API void keyboardHandlerUnregister(KeyboardHandler) {}
+VH_API void blockGameInput(uint32_t) {}
+VH_API void blockGameKey(int) {}
+VH_API BOOL getPadState(VhPad* out) {
+    if (out) std::memset(out, 0, sizeof *out);
+    return FALSE;
+}
+VH_API void drawRect(float, float, float, float, uint32_t) {}
+VH_API void drawText(const char*, float, float, float, uint32_t, int) {}
+VH_API int createTexture(const char*) { return -1; }
+VH_API void drawImage(int, float, float, float, float, float) {}
+VH_API void showNotification(const char* utf8) {
+    if (!utf8) return;
+    strncpy_s(g_notice, utf8, _TRUNCATE);
+    FakeLog("notification: %s", utf8);
+}
+VH_API BOOL spawnObject(uint64_t, Vector3, Object*) { return FALSE; }
+VH_API BOOL spawnVehicle(uint64_t, Vector3, float, Vehicle*) { return FALSE; }
+VH_API BOOL spawnPed(uint64_t, Vector3, float, Ped*) { return FALSE; }
+VH_API BOOL giveWeapon(Ped, uint32_t) { return FALSE; }
+VH_API int getVehicleParts(Vehicle, uint32_t*, int) { return -1; }
+VH_API BOOL addVehiclePart(Vehicle, uint32_t) { return FALSE; }
+VH_API BOOL removeVehiclePart(Vehicle, uint32_t) { return FALSE; }
+VH_API BOOL addStoryCash() { return FALSE; }
+
+VH_API int flowRun(const char* line, char* out, int cap) {
+    if (g_noFlow) {
+        snprintf(out, static_cast<size_t>(cap), "flow only knows build 1.0.2.1");
+        return 0;
+    }
+    const char* head =
+        "program 0x1234  runner type rec 0x10 (hash 0x20)  state rec 0x30  provider rec 0x40\n"
+        "runner 0x50  state 0x60  active nodes 1  (runners: 0x50:1; the biggest is used)\n";
+    std::string text = head;
+    if (line && std::strstr(line, "active")) {
+        text += "AA6777D0 9D6E8379 ";
+    } else if (line && std::strstr(line, "finished")) {
+        text += "5C26B547 8584206E ";
+        text += "A03CE927 11111111 ";
+    }
+    snprintf(out, static_cast<size_t>(cap), "%s", text.c_str());
+    return 1;
+}
+
+VH_API uint32_t getGameVersion() { return 1794606036u; }
+VH_API uint32_t getHookVersion() { return 0x00000900u; }
+VH_API void logLine(const char* utf8) { FakeLog("%s", utf8 ? utf8 : ""); }
+VH_API void* getGameBase() { return nullptr; }
+VH_API int getNativeCount() { return 6820; }
+VH_API int getLayerName(char* out, int cap) {
+    const char* name = "larp (larp.exe; game image larp-image-test.dll)";
+    snprintf(out, static_cast<size_t>(cap), "%s", name);
+    return static_cast<int>(std::strlen(name));
+}
+VH_API int getLogPath(char* out, int cap) {
+    snprintf(out, static_cast<size_t>(cap), "%s", "ViceHook.log");
+    return 10;
+}
+VH_API int getPatterns(char* out, int cap) {
+    snprintf(out, static_cast<size_t>(cap), "%s", "6 of 6 engine patterns resolved");
+    return 31;
+}
+VH_API void pluginsReload() {}
+VH_API int getPluginCount() { return 1; }
+VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
+    if (index != 0) return -1;
+    snprintf(name, static_cast<size_t>(cap), "%s", "GTA6RPC.asi");
+    if (error) *error = 0;
+    return 12;
+}
+
+// Test-only exports the host uses to drive the stand-in game.
+VH_API void (*FakeGetScriptMain())(void) { return g_script; }
+VH_API void FakeSetClock(int hour, int minute) {
+    g_hour = hour;
+    g_minute = minute;
+}
+VH_API int FakeLastNotification(char* out, int cap) {
+    snprintf(out, static_cast<size_t>(cap), "%s", g_notice);
+    return static_cast<int>(std::strlen(g_notice));
+}
+
+BOOL APIENTRY DllMain(HMODULE, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        char buf[8] = {};
+        g_noFlow = GetEnvironmentVariableA("FAKE_NO_FLOW", buf, sizeof buf) > 0;
+    }
+    return TRUE;
+}
