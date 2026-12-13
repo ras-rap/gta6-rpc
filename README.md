@@ -65,22 +65,49 @@ Rich Presence is per Discord application, and only you can make one, so the plug
 
 ## The layer button
 
-| ViceHook says | Button | Links to |
-|---|---|---|
-| `VODKA`, `vodka.exe` | `VODKA 0.7.0` | https://github.com/skuza-oss/vodka |
-| `darner` | `Darner <version>` | https://git.gtahub.st/TrustNo1/Darner |
-| `foxhound` | `foxhound <version>` | https://github.com/readmet3xt-lab/foxhound |
-| `larp` | `larp <version>` | https://github.com/larpcity/larp |
-| `VIctory`, `victory.exe` | none | no page is left: GitHub removed `Marvisak/VIctory` in Take-Two's December notice (HTTP 451) |
-| anything else | none | |
+The card carries one button naming what you are running under, and it links to that project. There are two sources:
 
-The version comes from the layer exe's file version. `vodka.exe` carries none, so VODKA's own `vodka-launcher.exe` in
-the same folder is used, which reports `0.7.0`. VODKA also names the game image `larp-image-*.dll`, so `vodka` is
-matched before `larp` in ViceHook's line: a VODKA card says VODKA.
+- **A fork from [portwatch-vi.xyz](https://portwatch-vi.xyz/)'s tracker**, matched by name. The plugin looks for it in the
+  path of the exe it runs in (its folder is usually named after the fork) and in ViceHook's layer line, which names the
+  layer's exe. The longest name wins, so `palmetto` is named before `VIctory`, and `vodka` before the `larp-image-*.dll`
+  VODKA maps.
+- **A layer family** when no fork matched: `larp`, `VODKA`, `darner`, `foxhound`, `VIctory`.
 
-The links were checked on 2026-12-13 and come from the projects themselves (VODKA's README links larp, Darner and
-itself) and from [portwatch-vi.xyz](https://portwatch-vi.xyz/), which tracks these builds and their repos. Change
-`src/layers.inc` to point a button somewhere else.
+The tracker lists 37 efforts with a repository: 17 forks are below, the rest are gone. Eight are marked nuked (VIctory,
+VIctory-NVIDIA, DexNom, Zettrox, hyphennn's victory-fork, americas-recomp, Leonida, AnyXboxX) and 12 more answer 451 or
+404 today (Kelvaroq, Uilian, XCL, TuxBox, OpenScarlett, Xbox2Windows, GrandTheftXbox, SeriesX Emulator, XlaunchVI, Port
+of the Americas, Five Star Recomp, G6Recomp), so `gen_layers.py` leaves them out.
+
+| Button | Links to |
+|---|---|
+| `ScarlettCompat` | https://github.com/SSTGxf/ScarlettCompat |
+| `OpenScarlett` | https://github.com/OpenCommunityEdition/OpenScarlett |
+| `NativeX-Runtime` | https://github.com/ProhorovIlja/NativeX-Runtime |
+| `AnyXboxSeries` | https://github.com/edupode/anyxboxseries |
+| `PercyScarlett` | https://github.com/rpatty-dev/PercyScarlett |
+| `scarlett-layer` | https://github.com/jadeowaowa/scarlett-layer |
+| `GTA6-BootTest` | https://github.com/OnlyMoisties/GTA6-BootTest |
+| `xbox-emulator` | https://github.com/omonkeyz/xbox-emulator |
+| `GTAVI-Recomp` | https://github.com/JamesCicada/GTAVI-Recomp |
+| `ScarlettX` | https://github.com/Freminet/ScarlettX |
+| `XValkyrie` | https://github.com/sammwyy/xvalkyrie |
+| `Palmetto` | https://github.com/luizwidmer/palmetto |
+| `Xbgtasix` | https://github.com/ljm-233/Xbgtasix |
+| `keylime` | https://github.com/ethan00013/keylime |
+| `AnyBox` | https://github.com/Dark3581/AnyBox |
+| `DedSec` | https://github.com/Hylanderry/DedSec |
+| `SCARAB` | https://github.com/p-portela/SCARAB |
+| `VODKA` | https://github.com/skuza-oss/vodka |
+| `Darner` | https://git.gtahub.st/TrustNo1/Darner |
+| `foxhound` | https://github.com/readmet3xt-lab/foxhound |
+| `VIctory` | no page left to link |
+| `larp` | https://github.com/larpcity/larp |
+
+The version after the name comes from the file version of the exe the layer line names. `vodka.exe` carries none, so
+VODKA's own `vodka-launcher.exe` in the same folder is used, which reports `0.7.0`.
+
+`src/layers.inc` is generated; `python tools/gen_layers.py` rebuilds it from the tracker, drops the entries whose
+repository no longer answers, and needs nothing installed.
 
 ## GTA6RPC.ini
 
@@ -153,10 +180,12 @@ smoketest.exe noflow
 smoketest.exe noini
 smoketest.exe reconnect
 smoketest.exe vodka
+smoketest.exe fork
 ```
 
 It checks the handshake, the payload (lead, chapter, mission, clock, finished missions, the layer button), the PONG
-answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`,
+answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`, that a fork
+from the tracker is linked instead of the layer under it,
 that a clock change inside the refresh window is held back and then sent, that the presence comes back after Discord
 hangs up, that a missing `GTA6RPC.ini` is written from the template, and that nothing is sent while `clientId` is
 empty. What it cannot check is the game itself: the natives, the flow and the layer are stand-ins.

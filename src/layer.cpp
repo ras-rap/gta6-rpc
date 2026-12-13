@@ -19,9 +19,18 @@ constexpr uint32_t kSeriesBuild = 1794606036u;  // game_scarlett_master.exe, ver
 // Each layer runs the game as its own exe, so that module carries the version to report.
 const wchar_t* const kLayerExes[] = {L"vodka.exe", L"larp.exe", L"darner.exe", L"victory.exe", L"foxhound.exe"};
 
-std::string Lower(std::string text) {
-    for (char& c : text) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    return text;
+// Lower case, letters and digits only: how the aliases in layers.inc are written.
+std::string Normalize(const std::string& text) {
+    std::string out;
+    for (unsigned char c : text)
+        if (isalnum(c)) out += static_cast<char>(tolower(c));
+    return out;
+}
+
+std::wstring MainModulePath() {
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleFileNameW(nullptr, path, ARRAYSIZE(path))) return {};
+    return path;
 }
 
 // <major>.<minor>.<build>[.<revision>], a zero revision dropped: 0.7.0.0 -> "0.7.0". The build field stays even
@@ -85,23 +94,49 @@ std::vector<std::pair<std::wstring, std::wstring>> LoadedModules() {
     return modules;
 }
 
-std::string LayerVersion() {
-    const auto modules = LoadedModules();
-    for (const wchar_t* exe : kLayerExes) {
-        for (const auto& [base, path] : modules) {
-            if (_wcsicmp(base.c_str(), exe) != 0) continue;
-            std::string version = FileVersionOf(path);
-            if (version.empty()) version = VersionFromLauncher(path);
-            if (!version.empty()) return version;
-        }
+// ViceHook's line reads "larp (larp.exe; game image larp-image-....dll)": the exe named in the parenthesis is the
+// one the layer runs as, and a fork names its own there.
+std::wstring LayerExeFrom(const std::string& detail) {
+    size_t open = detail.find('(');
+    if (open == std::string::npos) return {};
+    size_t close = detail.find_first_of(";)", open);
+    std::string name = detail.substr(open + 1, close == std::string::npos ? close : close - open - 1);
+    while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+    while (!name.empty() && name.back() == ' ') name.pop_back();
+    return Widen(name);
+}
+
+std::string VersionOf(const std::wstring& base) {
+    for (const auto& [module, path] : LoadedModules()) {
+        if (_wcsicmp(module.c_str(), base.c_str()) != 0) continue;
+        std::string version = FileVersionOf(path);
+        if (version.empty()) version = VersionFromLauncher(path);
+        if (!version.empty()) return version;
     }
     return {};
 }
 
+std::string LayerVersion(const std::string& detail) {
+    const std::wstring named = LayerExeFrom(detail);
+    if (!named.empty()) {
+        std::string version = VersionOf(named);
+        if (!version.empty()) return version;
+    }
+    for (const wchar_t* exe : kLayerExes) {
+        std::string version = VersionOf(exe);
+        if (!version.empty()) return version;
+    }
+    return {};
+}
+
+// What the plugin can see of the runtime: the path of the exe it runs in, whose folder is usually named after the
+// fork, and ViceHook's layer line, which names the layer's exe and the game image. The table is longest alias first,
+// so the most specific name wins: a fork's own name before the layer family, and VODKA before the larp image it maps.
 const LayerLink* FindLayerLink(const std::string& detail) {
-    const std::string lower = Lower(detail);
-    for (const LayerLink& link : kLayerLinks)
-        if (lower.find(link.key) != std::string::npos) return &link;
+    const std::string seen[] = {Normalize(Narrow(MainModulePath())), Normalize(detail)};
+    for (unsigned i = 0; i < kLayerLinkCount; i++)
+        for (const std::string& text : seen)
+            if (text.find(kLayerLinks[i].alias) != std::string::npos) return &kLayerLinks[i];
     return nullptr;
 }
 
@@ -129,7 +164,7 @@ LayerInfo DetectLayer() {
         info.label = link->label;
         info.url = link->url;
     }
-    info.version = LayerVersion();
+    info.version = LayerVersion(info.detail);
     info.gameBuild = GameBuild();
     return info;
 }

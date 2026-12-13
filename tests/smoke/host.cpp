@@ -6,6 +6,7 @@
 //   smoketest.exe noini       no GTA6RPC.ini and no client id yet
 //   smoketest.exe reconnect   Discord hangs up after the first presence and the plugin has to come back
 //   smoketest.exe vodka       VODKA: larp-image-*.dll as the game image, vodka.exe as the layer exe
+//   smoketest.exe fork        a fork from the portwatch table, named in ViceHook's layer line
 #include <windows.h>
 
 #include <chrono>
@@ -141,8 +142,9 @@ int main(int argc, char** argv) {
     const bool noIni = mode == "noini";
     const bool reconnect = mode == "reconnect";
     const bool vodka = mode == "vodka";
-    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect && !vodka)) {
-        printf("usage: smoketest.exe normal|noflow|noini|reconnect|vodka\n");
+    const bool fork = mode == "fork";
+    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect && !vodka && !fork)) {
+        printf("usage: smoketest.exe normal|noflow|noini|reconnect|vodka|fork\n");
         return 2;
     }
 
@@ -154,10 +156,12 @@ int main(int argc, char** argv) {
     SetDllDirectoryW(folder.c_str());
     if (noFlow) SetEnvironmentVariableW(L"FAKE_NO_FLOW", L"1");
     if (vodka) SetEnvironmentVariableW(L"FAKE_LAYER_VODKA", L"1");
+    if (fork) SetEnvironmentVariableW(L"FAKE_LAYER_FORK", L"1");
     // Stand-in layer exes: larp.exe carries a version of its own, vodka.exe does not and only the launcher beside it
     // does, which is how VODKA ships.
-    Check(LoadLibraryW(L"larp.exe") != nullptr, "the stand-in layer exe loads");
     if (vodka) Check(LoadLibraryW(L"vodka.exe") != nullptr, "the stand-in VODKA exe loads");
+    else if (fork) Check(LoadLibraryW(L"palmetto.exe") != nullptr, "the stand-in fork's exe loads");
+    else Check(LoadLibraryW(L"larp.exe") != nullptr, "the stand-in layer exe loads");
 
     const std::wstring iniPath = folder + L"\\GTA6RPC.ini";
     DeleteFileW(iniPath.c_str());
@@ -256,7 +260,11 @@ int main(int argc, char** argv) {
     lastNotice(notice, sizeof notice);
     Check(std::strstr(notice, "GTA6RPC") != nullptr, "the start notice is shown in game", notice);
 
-    if (vodka) {
+    if (fork) {
+        Check(first.find("\"buttons\":[{\"label\":\"Palmetto 1.2.0\",\"url\":\"https://github.com/luizwidmer/palmetto\"}]") !=
+                  std::string::npos,
+              "a fork named in the layer line is linked instead of the layer under it", first);
+    } else if (vodka) {
         Check(first.find("\"buttons\":[{\"label\":\"VODKA 0.7.0\",\"url\":\"https://github.com/skuza-oss/vodka\"}]") !=
                   std::string::npos,
               "VODKA wins over the larp image name, and its launcher's version is used", first);
