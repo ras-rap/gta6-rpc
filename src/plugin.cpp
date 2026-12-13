@@ -1,0 +1,191 @@
+// GTA6RPC: a Discord Rich Presence plugin for GTA VI story mode under VIctory, larp, VODKA or darner.
+//
+// Shows who you are playing, the mission you are on, the in-game clock and how much of the story the save has
+// finished, with the layer, its version and the game build in the small text line.
+#include <windows.h>
+
+#include <cstdio>
+#include <string>
+
+#include "config.h"
+#include "discord.h"
+#include "gamestate.h"
+#include "layer.h"
+#include "natives.h"
+#include "progress.h"
+#include "vhapi.h"
+
+namespace {
+
+// The two story leads' model keys (ViceHook docs/research/player-model.md). Which of them is Jason is decided by
+// the ped's sex, not by the key.
+constexpr uint64_t kLeadOne = 0x6B13B6B43F959856ull;  // player_story000_00
+constexpr uint64_t kLeadTwo = 0xFBF1DAE41545B75Dull;  // player_story000_01
+constexpr uint64_t kIsPedMale = 0x8B7745B99260A055ull;
+constexpr DWORD kTickMs = 250;
+constexpr DWORD kMissionPollMs = 10000;   // each poll reads the flow with heap scans on the game's script thread
+constexpr DWORD kFinishedPollMs = 60000;
+constexpr size_t kMaxText = 128;  // Discord's limit for details and state
+
+Config g_config;
+LayerInfo g_layer;
+StoryTracker g_story;
+DiscordRpc g_rpc;
+int64_t g_sessionStartMs = 0;
+DWORD g_lastMissionPoll = 0;
+DWORD g_lastFinishedPoll = 0;
+bool g_started = false;
+bool g_noticeShown = false;
+std::string g_notice;
+
+// Cut to Discord's limit without splitting a UTF-8 sequence.
+std::string Clip(std::string text) {
+    if (text.size() <= kMaxText) return text;
+    size_t cut = kMaxText;
+    while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) cut--;
+    text.resize(cut);
+    return text;
+}
+
+int64_t SessionStartMs() {
+    FILETIME created = {}, exited = {}, kernel = {}, user = {};
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0;
+    ULARGE_INTEGER ticks;
+    ticks.LowPart = created.dwLowDateTime;
+    ticks.HighPart = created.dwHighDateTime;
+    constexpr int64_t kEpochOffsetMs = 11644473600000ll;  // 1601 -> 1970
+    return static_cast<int64_t>(ticks.QuadPart / 10000) - kEpochOffsetMs;
+}
+
+std::string CharacterName(const GameState& state) {
+    if (state.model != kLeadOne && state.model != kLeadTwo) return "Custom character";
+    if (!nativeExists(kIsPedMale)) return "Story lead";
+    return state.male ? "Jason" : "Lucia";
+}
+
+std::string LayerText() {
+    std::string text = g_layer.name.empty() ? "unknown layer" : g_layer.name;
+    if (!g_layer.version.empty()) text += " " + g_layer.version;
+    if (!g_layer.gameBuild.empty()) text += " \xC2\xB7 " + g_layer.gameBuild;
+    return text;
+}
+
+Activity BuildActivity(const GameState& state) {
+    const StoryProgress& story = g_story.Get();
+    Activity activity;
+    activity.details = CharacterName(state);
+    if (story.available && story.chapter > 0) activity.details += " \xC2\xB7 Chapter " + std::to_string(story.chapter);
+    if (!story.mission.empty())
+        activity.state = story.mission;
+    else if (g_config.showVehicle && state.inVehicle)
+        activity.state = "Driving";
+    else
+        activity.state = "Free roam";
+    if (g_config.showClock) {
+        char clock[8];
+        snprintf(clock, sizeof clock, "%02d:%02d", state.hour, state.minute);
+        activity.state += std::string(" \xC2\xB7 ") + clock;
+    }
+    if (g_config.showProgress && story.available && story.total > 0)
+        activity.state += " \xC2\xB7 " + std::to_string(story.done) + "/" + std::to_string(story.total) + " missions";
+    activity.largeImage = g_config.largeImage;
+    activity.largeText = LayerText();
+    activity.smallImage = g_config.smallImage;
+    activity.startMs = g_sessionStartMs;
+    activity.details = Clip(activity.details);
+    activity.state = Clip(activity.state);
+    activity.largeText = Clip(activity.largeText);
+    return activity;
+}
+
+// Written once, beside ViceHook.dll, when there is no GTA6RPC.ini yet: every key documented where it is set.
+void EnsureIni(const std::wstring& path) {
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    static const char kTemplate[] =
+        "; GTA6RPC.ini: Discord Rich Presence for GTA VI story mode, driven by a ViceHook plugin.\r\n"
+        "; Keep it beside ViceHook.dll, in your layer's mods folder.\r\n"
+        "[discord]\r\n"
+        "; The application id of a Discord app you own (discord.com/developers/applications); presence stays off\r\n"
+        "; while this is empty. Give the app the name you want the presence to show.\r\n"
+        "clientId=\r\n"
+        "; Asset keys uploaded to that app; leave empty for no image.\r\n"
+        "largeImage=gta6\r\n"
+        "smallImage=\r\n"
+        "; The shortest gap between two presence updates, in seconds (Discord takes 5 per 20 s, so 5 is the floor).\r\n"
+        "refreshSeconds=15\r\n"
+        "; What the presence shows: the in-game clock, the finished missions, driving or on foot.\r\n"
+        "showClock=1\r\n"
+        "showProgress=1\r\n"
+        "showVehicle=1\r\n"
+        "; A notice in game with the layer, its version and the game build, once per start.\r\n"
+        "noticeAtStart=1\r\n";
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD wrote = 0;
+    WriteFile(file, kTemplate, static_cast<DWORD>(sizeof kTemplate - 1), &wrote, nullptr);
+    CloseHandle(file);
+}
+
+void EnsureStarted() {
+    if (g_started) return;
+    g_started = true;
+    vhapi::Load();
+    const std::wstring folder = ModsFolder();
+    EnsureIni(folder + L"\\GTA6RPC.ini");
+    g_config = LoadConfig(folder + L"\\GTA6RPC.ini");
+    g_layer = DetectLayer();
+    g_sessionStartMs = SessionStartMs();
+
+    logLine(("GTA6RPC: layer " + (g_layer.detail.empty() ? std::string("unknown") : g_layer.detail) +
+             "; version " + (g_layer.version.empty() ? std::string("unknown") : g_layer.version) + "; game build " +
+             (g_layer.gameBuild.empty() ? std::string("unknown") : g_layer.gameBuild))
+                .c_str());
+    if (g_config.clientId.empty()) {
+        logLine("GTA6RPC: clientId is empty in GTA6RPC.ini: presence is off (see the README)");
+        g_notice = "GTA6RPC: set clientId in GTA6RPC.ini (" + LayerText() + ")";
+    } else {
+        g_rpc.Start(g_config.clientId, g_config.refreshSeconds);
+        g_notice = "GTA6RPC: " + LayerText();
+    }
+    logLine(("GTA6RPC: " + g_notice).c_str());
+}
+
+void PollStory() {
+    if (!g_story.CanQuery()) return;
+    const DWORD now = GetTickCount();
+    if (now - g_lastMissionPoll >= kMissionPollMs) {
+        g_lastMissionPoll = now;
+        g_story.PollActive();
+    }
+    if (now - g_lastFinishedPoll >= kFinishedPollMs) {
+        g_lastFinishedPoll = now;
+        g_story.PollFinished();
+    }
+}
+
+void scriptMain() {
+    EnsureStarted();
+    for (;;) {
+        GameState state = ReadGameState();
+        PollStory();
+        if (state.ok) {
+            if (!g_noticeShown) {
+                g_noticeShown = true;
+                if (g_config.noticeAtStart && !g_notice.empty()) showNotification(g_notice.c_str());
+            }
+            g_rpc.Set(BuildActivity(state));
+        }
+        WAIT(kTickMs);
+    }
+}
+
+}  // namespace
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) scriptRegister(module, scriptMain);
+    if (reason == DLL_PROCESS_DETACH) {
+        g_rpc.Stop();
+        scriptUnregister(module);
+    }
+    return TRUE;
+}

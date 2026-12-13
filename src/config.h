@@ -1,0 +1,24 @@
+#pragma once
+
+#include <string>
+
+// GTA6RPC.ini, read once at plugin load from the folder ViceHook.dll sits in (the layer's mods folder).
+struct Config {
+    std::string clientId;     // Discord application id; empty = the mod stays idle
+    std::string largeImage;   // asset key uploaded to that application, or empty
+    std::string smallImage;
+    int refreshSeconds = 15;  // shortest gap between two SET_ACTIVITY frames (Discord allows 5 per 20 s)
+    bool showClock = true;
+    bool showProgress = true;
+    bool showVehicle = true;
+    bool noticeAtStart = true;
+};
+
+// Folder ViceHook.dll was loaded from, without a trailing backslash; empty when it is not loaded.
+std::wstring ModsFolder();
+
+Config LoadConfig(const std::wstring& iniPath);
+
+// UTF-8 -> UTF-16 and back, for the few Win32 calls that need wide strings.
+std::wstring Widen(const std::string& utf8);
+std::string Narrow(const std::wstring& wide);
