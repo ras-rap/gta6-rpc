@@ -108,7 +108,7 @@ struct DiscordStandIn {
                 pipe = INVALID_HANDLE_VALUE;
                 return true;  // the plugin hung up: take the next connection
             }
-            bool drop = false;
+            bool drop = false, echo = false;
             {
                 std::lock_guard<std::mutex> guard(lock);
                 if (op == 4) {
@@ -116,7 +116,13 @@ struct DiscordStandIn {
                 } else if (op == 1 && json.find("SET_ACTIVITY") != std::string::npos) {
                     activities.push_back(json);
                     drop = dropAfterFirstActivity && activities.size() == 1;
+                    echo = true;
                 }
+            }
+            if (echo) {  // what Discord sends back after taking an activity: the button URL it resolved
+                SendFrame(1, "{\"cmd\":\"SET_ACTIVITY\",\"data\":{\"buttons\":[\"x\"],\"metadata\":{\"button_urls\":"
+                             "[\"https://example.test/layer\"]}},\"evt\":null,\"nonce\":\"echo\"}");
+                echo = false;
             }
             if (drop) {
                 CloseHandle(pipe);
@@ -307,7 +313,16 @@ int main(int argc, char** argv) {
         Check(first.find("\"buttons\":[{\"label\":\"larp 0.5.5\",\"url\":\"https://github.com/larpcity/larp\"}]") !=
                   std::string::npos,
               "the layer button carries the project's page", first);
-        Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
+        Check(WaitFor([&] {
+              FILE* log = nullptr;
+              char text[8192] = {};
+              _wfopen_s(&log, L"FakeViceHook.log", L"r");
+              size_t got = log ? fread(text, 1, sizeof text - 1, log) : 0;
+              if (log) fclose(log);
+              return std::string(text, got).find("Discord has the button: https://example.test/layer") != std::string::npos;
+          }, 5),
+          "the log says Discord took the button");
+    Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
               "the lead and the layer are in the details", first);
         Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32 \xC2\xB7 3/148 "
                          "missions\"") != std::string::npos,

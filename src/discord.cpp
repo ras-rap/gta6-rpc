@@ -13,6 +13,22 @@ constexpr uint32_t kMaxFrame = 1u << 20;
 
 void Log(const std::string& text) { logLine(("GTA6RPC: " + text).c_str()); }
 
+// Discord echoes the activity it stored, with the button URL it resolved, in "metadata.button_urls". Say so once: a
+// player's own profile often hides the button, and this is what tells them Discord has it anyway.
+void NoteAcceptedActivity(const std::string& json) {
+    static std::string lastUrl;
+    const std::string key = "\"button_urls\":[\"";
+    size_t at = json.find(key);
+    if (at == std::string::npos) return;
+    size_t begin = at + key.size();
+    size_t end = json.find('"', begin);
+    if (end == std::string::npos) return;
+    std::string url = json.substr(begin, end - begin);
+    if (url == lastUrl) return;
+    lastUrl = url;
+    Log("Discord has the button: " + url);
+}
+
 // Discord closes the pipe with a code and a message when it will not take the handshake ("Invalid Client ID"); say
 // what it said, once per distinct message so a wrong client id does not fill ViceHook.log.
 void LogRefusal(const std::string& json) {
@@ -212,8 +228,11 @@ void DiscordRpc::Loop() {
                 SendFrame(4, json);
                 continue;
             }
-            if (op == 1 && json.find("\"evt\":\"ERROR\"") != std::string::npos)
+            if (op != 1) continue;
+            if (json.find("\"evt\":\"ERROR\"") != std::string::npos)
                 Log("Discord error frame: " + json);
+            else if (json.find("SET_ACTIVITY") != std::string::npos)
+                NoteAcceptedActivity(json);
         }
         SendActivity();
     }

@@ -200,6 +200,12 @@ VODKA's own `vodka-launcher.exe` in the same folder is used, which reports `0.7.
 `src/layers.inc` is generated; `python tools/gen_layers.py` reads the live build list, checks each repository and
 rewrites it (`--no-check` skips the fetch, `--file tools/portwatch-builds.json` uses the saved copy in `tools/`).
 
+**If you cannot see the button on your own card**, that is Discord, not the plugin: the desktop client hides custom
+buttons on your own profile (you cannot click your own link), and its compact profile layout hides them too. Others
+see the button, and the mobile client shows it. The plugin logs what Discord actually took, so `ViceHook.log` reads
+`GTA6RPC: Discord has the button: https://github.com/skuza-oss/vodka` once the activity is in. Discord echoes the
+activity back with the URL it resolved, and the plugin writes that line from the echo.
+
 ## The place line
 
 `src/places.inc` is generated too: `python tools/gen_places.py` downloads gtadb.org's GTA VI landmark list
