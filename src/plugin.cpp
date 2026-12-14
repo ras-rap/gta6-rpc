@@ -13,6 +13,7 @@
 #include "layer.h"
 #include "natives.h"
 #include "progress.h"
+#include "version.h"
 #include "vhapi.h"
 
 namespace {
@@ -151,7 +152,7 @@ void EnsureStarted() {
     g_layer = DetectLayer();
     g_sessionStartMs = SessionStartMs();
 
-    logLine(("GTA6RPC: layer " + (g_layer.detail.empty() ? std::string("unknown") : g_layer.detail) +
+    logLine(("GTA6RPC " GTA6RPC_VERSION ": layer " + (g_layer.detail.empty() ? std::string("unknown") : g_layer.detail) +
              "; version " + (g_layer.version.empty() ? std::string("unknown") : g_layer.version) + "; game build " +
              (g_layer.gameBuild.empty() ? std::string("unknown") : g_layer.gameBuild))
                 .c_str());

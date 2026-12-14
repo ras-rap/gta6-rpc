@@ -1,4 +1,5 @@
 build/
+dist/
 tests/smoke/*.obj
 tests/smoke/*.exe
 tests/smoke/*.dll

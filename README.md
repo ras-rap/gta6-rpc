@@ -67,19 +67,41 @@ nothing to set up:
 
 ## Ship it for other players
 
-A Discord application id is public: it is in the handshake on every player's PC, and it cannot be used to do anything
-but show a card. So the build can carry yours and players need no developer account:
+A Discord application id is public: it travels in the handshake on every player's PC and only decides which app's
+name and art the card wears. So the build carries yours and players need nothing at all.
 
-1. Make the application once, as above, and upload the `gta6` asset once. Everyone's card then uses your app's name
-   and picture.
-2. Build with the id: `build.bat 123456789012345678`. It is compiled in as `GTA6RPC_APP_ID` (`src/app_id.h`); an id
-   that is not 17 to 20 digits is ignored and the plugin says so in `ViceHook.log`.
-3. `GTA6RPC.ini` still wins when a player puts an id in it, so anyone who wants their own card title can have it.
-4. Ship `GTA6RPC.asi` and `README.md`; do not ship `ViceHook.dll` unless you must, and then follow ViceHook's own
-   [shipping notes](https://github.com/0x000NULL/vicehook#shipping-vicehook-with-your-mod).
+**Once, on your side**
 
-What breaks it: deleting or renaming the application stops the card for every player at once, and Discord answers a
-deleted or unknown id with `4000 Invalid Client ID`. Create it under an account you control and keep it.
+1. <https://discord.com/developers/applications> → **New Application**. Its name is the title players see, so
+   `Grand Theft Auto VI`; a name that claims to be the game itself may not survive review, `GTA VI (mod)` always does.
+2. **Rich Presence → Art Assets** → upload one image with the key `gta6`. That is the only picture the card needs: the
+   layer is a button, not an asset per fork.
+3. Copy **Application ID** (17 to 20 digits) from **General Information**.
+
+**Then, per release**
+
+```
+release.bat 123456789012345678
+```
+
+which builds with `-DGTA6RPC_APP_ID=<id>`, refuses an id that is not digits, refuses a build whose binary does not
+contain it, and writes `dist\GTA6RPC-1.0.0.zip` holding `GTA6RPC.asi`, `README.md`, `NOTICE.md` and `LICENSE`. Bump
+`GTA6RPC_VERSION` in `src/version.h` for the next one.
+
+**What a player does**
+
+1. Unzip, copy `GTA6RPC.asi` into the mods folder that holds `ViceHook.dll` (needs ViceHook 0.9.0, which they already
+   have to run the game at all).
+2. Start the game.
+
+No Discord app, no `GTA6RPC.ini`, no key press: the plugin writes the ini itself and uses the id in the build. A
+player who wants their own card title can still put their own id in `clientId=`, that wins.
+
+**What breaks it**
+
+Deleting or renaming the application stops the card for every player at once, and Discord answers a dead id with
+`4000 Invalid Client ID`, which the plugin logs once and retries. Keep the app on an account you keep, and keep the
+ini override working as the escape hatch.
 
 ## The layer button
 
