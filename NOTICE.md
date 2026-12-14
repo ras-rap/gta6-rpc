@@ -36,6 +36,12 @@ builds, their names and their repositories, and it keeps only the entries whose 
 (VODKA, larp, Darner, foxhound, VIctory) come from the projects' own pages; VODKA's README links larp, Darner and
 itself. No tracker or project content is copied here, only names and links.
 
+## Loaders
+
+The plugin is built against ViceHook's ABI (MIT, see above) and runs under ViceHook itself or under VISE, which hosts
+ViceHook-ABI plugins through its own compatibility layer. VISE is not bundled, copied or called directly: the plugin
+only uses the documented ViceHook exports, looked up at run time. VISE's own `vise_plugin_init` ABI is not used.
+
 ## Discord application
 
 A build may carry a Discord application id (`GTA6RPC_APP_ID`, `src/app_id.h`) that its author made. An application id

@@ -34,10 +34,11 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 
 - GTA VI story mode on the Xbox Series build **1.0.2.1** (`game_scarlett_master.exe`) under VIctory, darner, larp,
   VODKA or a fork of them.
-- **ViceHook 0.9.0** (the current release): the layer name and its button come from `getLayerName`, which arrived in
-  0.7.0 and ships in 0.9.0. On an older ViceHook, such as 0.6.1, the card still works but shows no layer line and no
-  button: the plugin looks the newer exports up with `GetProcAddress` instead of refusing to load. `flowRun` (the
-  mission and progress parts) is in 0.6.0 and later.
+- A loader with the ViceHook ABI: **ViceHook 0.6.0 or newer** (0.9.0 is the current release), or **VISE**, which hosts
+  ViceHook-ABI plugins through its own compatibility layer (`vise_compat_vicehook_*` in `vise_core.dll`). Everything the
+  card needs is looked up with `GetProcAddress`, so a loader that lacks an export loses only that line: VISE's ViceHook
+  layer has no `getLayerName`, and the layer is then read from the exe the game runs as (`…\VODKA\vodka.exe`, `larp.exe`).
+  `flowRun` (progress and the mission line) is in 0.6.0 and later.
 - Discord's desktop client, running on the same PC.
 
 ## Install
@@ -57,7 +58,8 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
    first run and says so in a corner notice: `GTA6RPC: set clientId in GTA6RPC.ini (larp · 1.0.2.1)`.
 
 Under VODKA's VISE, plugins are loaded from `plugins\*.asi` instead, so `GTA6RPC.asi` and its `GTA6RPC.ini` go
-in `C:\Users\<you>\AppData\Local\VODKA\plugins`. `GTA6RPC.ini` and `GTA6RPC-playtime.txt` are written beside
+in `C:\Users\<you>\AppData\Local\VODKA\plugins`. Setting `enable_plugin_watch = true` in `vise.ini` makes VISE
+reload a plugin when its file changes, so an updated `.asi` takes effect without restarting the game. `GTA6RPC.ini` and `GTA6RPC-playtime.txt` are written beside
 the `.asi` whenever the loader keeps it in its own folder (VISE does); when the loader copies plugins to `%TEMP%`
 (older ViceHook), they go beside `ViceHook.dll` instead. `ViceHook.log` says which folder was chosen:
 `GTA6RPC 1.1.0: settings and playtime in ...`.
