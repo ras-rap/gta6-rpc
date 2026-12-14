@@ -12,7 +12,11 @@ namespace {
 
 void (*g_script)(void) = nullptr;
 uint64_t g_ret[16];
+uint64_t g_args[16];
+int g_argc = 0;
 uint64_t g_native = 0;
+int g_threads = 0;
+bool g_mission = false;
 int g_hour = 14;
 int g_minute = 32;
 bool g_noFlow = false;
@@ -36,8 +40,13 @@ void FakeLog(const char* fmt, ...) {
 VH_API void scriptRegister(HMODULE, void (*main)()) { g_script = main; }
 VH_API void scriptUnregister(HMODULE) { g_script = nullptr; }
 VH_API void scriptWait(DWORD ms) { Sleep(ms ? ms : 1); }
-VH_API void nativeInit(uint64_t id) { g_native = id; }
-VH_API void nativePush64(uint64_t) {}
+VH_API void nativeInit(uint64_t id) {
+    g_native = id;
+    g_argc = 0;
+}
+VH_API void nativePush64(uint64_t cell) {
+    if (g_argc < 16) g_args[g_argc++] = cell;
+}
 VH_API uint64_t* nativeCall() {
     std::memset(g_ret, 0, sizeof g_ret);
     switch (g_native) {
@@ -63,6 +72,15 @@ VH_API uint64_t* nativeCall() {
             g_ret[1] = 0;
             break;
         }
+        case 0x232797B2C6C7D147ull:  // SCRIPT_THREAD_ITERATOR_RESET
+            g_threads = 0;
+            break;
+        case 0x817C8283C31C04E9ull:  // SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID
+            g_ret[0] = g_threads < 3 ? static_cast<uint64_t>(++g_threads) : 0xFFFFFFFFull;
+            break;
+        case 0xCA4D7C2F8DB34762ull:  // _GET_HASH_OF_THREAD: the mission's own script while it runs
+            g_ret[0] = g_mission && g_args[0] == 2 ? 0x03DA4607ull : 0x99999999ull;
+            break;
         case 0x3D4E6E6637D30DF7ull:  // GET_CLOCK_HOURS
             g_ret[0] = static_cast<uint64_t>(g_hour);
             break;
@@ -113,6 +131,7 @@ VH_API int flowRun(const char* line, char* out, int cap) {
     std::string text = head;
     if (line && std::strstr(line, "active")) {
         text += "AA6777D0 9D6E8379 ";
+        if (g_mission) text += "8584206E ";
     } else if (line && std::strstr(line, "finished")) {
         text += "5C26B547 8584206E ";
         text += "A03CE927 11111111 ";
@@ -169,6 +188,7 @@ BOOL APIENTRY DllMain(HMODULE, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         char buf[8] = {};
         g_noFlow = GetEnvironmentVariableA("FAKE_NO_FLOW", buf, sizeof buf) > 0;
+        g_mission = GetEnvironmentVariableA("FAKE_MISSION", buf, sizeof buf) > 0;
     }
     return TRUE;
 }

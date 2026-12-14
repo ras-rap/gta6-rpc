@@ -2,6 +2,11 @@
 
 #include <string>
 
-// The named place nearest to a position, such as "Washington Beach, Vice Beach", or just "Vice Beach" where the
-// landmark only carries the wider area. Empty when nothing is close enough to claim.
-std::string PlaceAt(float x, float y);
+// The named place nearest to a position.
+struct Place {
+    std::string landmark;  // the landmark's own name, e.g. "Jason's House"; empty when the player is not at one
+    std::string label;     // the neighbourhood and the area it sits in, e.g. "Washington Beach, Vice Beach"
+    float distance = -1;   // metres to the nearest landmark; negative when nothing is close enough to claim
+};
+
+Place NearestPlace(float x, float y);

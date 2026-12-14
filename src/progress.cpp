@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "missions.inc"
+#include "natives.h"
 #include "vhapi.h"
 
 namespace {
@@ -53,6 +54,33 @@ StoryTracker::StoryTracker() {
 bool StoryTracker::CanQuery() const {
     if (!vhapi::flowRun || !vhapi::getGameVersion) return false;
     return vhapi::getGameVersion() == kSeriesBuild;
+}
+
+// A mission is running when both hold: its own script is one of the running script threads, and its flow node is
+// active. The second alone is not enough, because `flow active` also lists the missions merely on offer.
+void StoryTracker::PollMission() {
+    if (!CanQuery()) return;
+    char out[4096] = {};
+    vhapi::flowRun("active 300", out, sizeof out);
+    std::vector<uint32_t> active;
+    CollectNodes(out, active);
+
+    std::vector<Hash> running;
+    SCRIPT::SCRIPT_THREAD_ITERATOR_RESET();
+    for (int i = 0; i < 512; i++) {
+        const int thread = SCRIPT::SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID();
+        if (thread < 0) break;
+        running.push_back(SCRIPT::_GET_HASH_OF_THREAD(thread));
+    }
+
+    state_.mission.clear();
+    for (uint32_t node : active) {
+        const StoryNode* hit = FindNode(node);
+        if (!hit || !hit->contentHash) continue;
+        if (std::find(running.begin(), running.end(), hit->contentHash) == running.end()) continue;
+        state_.mission = hit->title;
+        break;
+    }
 }
 
 void StoryTracker::PollFinished() {

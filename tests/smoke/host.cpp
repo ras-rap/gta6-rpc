@@ -8,6 +8,7 @@
 //   smoketest.exe vodka       VODKA: larp-image-*.dll as the game image, vodka.exe as the layer exe
 //   smoketest.exe fork        a Lab build (MiniXS) named in ViceHook's layer line
 //   smoketest.exe shipped     a build with a Discord application id baked in, and no id in GTA6RPC.ini
+//   smoketest.exe mission     a mission's own script is running, so the card names it instead of the place
 #include <windows.h>
 
 #include <chrono>
@@ -145,8 +146,9 @@ int main(int argc, char** argv) {
     const bool vodka = mode == "vodka";
     const bool fork = mode == "fork";
     const bool shipped = mode == "shipped";
-    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect && !vodka && !fork && !shipped)) {
-        printf("usage: smoketest.exe normal|noflow|noini|reconnect|vodka|fork|shipped\n");
+    const bool mission = mode == "mission";
+    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect && !vodka && !fork && !shipped && !mission)) {
+        printf("usage: smoketest.exe normal|noflow|noini|reconnect|vodka|fork|shipped|mission\n");
         return 2;
     }
 
@@ -159,6 +161,7 @@ int main(int argc, char** argv) {
     if (noFlow) SetEnvironmentVariableW(L"FAKE_NO_FLOW", L"1");
     if (vodka) SetEnvironmentVariableW(L"FAKE_LAYER_VODKA", L"1");
     if (fork) SetEnvironmentVariableW(L"FAKE_LAYER_FORK", L"1");
+    if (mission) SetEnvironmentVariableW(L"FAKE_MISSION", L"1");
     // Stand-in layer exes: larp.exe carries a version of its own, vodka.exe does not and only the launcher beside it
     // does, which is how VODKA ships.
     if (vodka) Check(LoadLibraryW(L"vodka.exe") != nullptr, "the stand-in VODKA exe loads");
@@ -167,6 +170,14 @@ int main(int argc, char** argv) {
 
     const std::wstring iniPath = folder + L"\\GTA6RPC.ini";
     DeleteFileW(iniPath.c_str());
+    {  // two hours five minutes played before this session, so the card's playtime is a fixed value
+        FILE* played = nullptr;
+        _wfopen_s(&played, (folder + L"\\GTA6RPC-playtime.txt").c_str(), L"w");
+        if (played) {
+            fputs("7500\n", played);
+            fclose(played);
+        }
+    }
     if (!noIni) {
         FILE* ini = nullptr;
         _wfopen_s(&ini, iniPath.c_str(), L"w");
@@ -265,7 +276,11 @@ int main(int argc, char** argv) {
     lastNotice(notice, sizeof notice);
     Check(std::strstr(notice, "GTA6RPC") != nullptr, "the start notice is shown in game", notice);
 
-    if (shipped) {
+    if (mission) {
+        Check(first.find("\"state\":\"Gone Fishing \xC2\xB7 14:32 \xC2\xB7 2h 5m played \xC2\xB7 3/148 missions\"") !=
+                  std::string::npos,
+              "a running mission's script names it, in place of where you are", first);
+    } else if (shipped) {
         Check(first.find("\"buttons\"") != std::string::npos, "a shipped build still fills the card", first);
     } else if (fork) {
         Check(first.find("\"buttons\":[{\"label\":\"MiniXS 1.2.0\",\"url\":\"https://github.com/Androtim/MiniXS\"}]") !=
@@ -294,17 +309,17 @@ int main(int argc, char** argv) {
     } else if (noFlow) {
         Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
               "the card still names the lead and the layer without the flow", first);
-        Check(first.find("\"state\":\"Washington Beach, Vice Beach \xC2\xB7 14:32\"") != std::string::npos,
-              "the place and the clock are there, without a mission count", first);
+        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32 \xC2\xB7 2h 5m played\"") != std::string::npos,
+              "the place, the clock and the time played are there, without a mission count", first);
     } else {
         Check(first.find("\"buttons\":[{\"label\":\"larp 0.5.5\",\"url\":\"https://github.com/larpcity/larp\"}]") !=
                   std::string::npos,
               "the layer button carries the project's page", first);
         Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
               "the lead and the layer are in the details", first);
-        Check(first.find("\"state\":\"Washington Beach, Vice Beach \xC2\xB7 14:32 \xC2\xB7 3/148 missions\"") !=
-                  std::string::npos,
-              "the place, the clock and the finished missions are in the state", first);
+        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32 \xC2\xB7 2h 5m played \xC2\xB7 3/148 "
+                         "missions\"") != std::string::npos,
+              "the landmark, the clock, the time played and the finished missions are in the state", first);
 
         setClock(14, 33);
         Sleep(1500);
@@ -326,8 +341,8 @@ int main(int argc, char** argv) {
             last = discord.activities.back();
         }
         printf("frame: %s\n", last.c_str());
-        Check(last.find("\"state\":\"Washington Beach, Vice Beach \xC2\xB7 14:33 \xC2\xB7 3/148 missions\"") !=
-                  std::string::npos,
+        Check(last.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:33 \xC2\xB7 2h 5m played \xC2\xB7 3/148 "
+                        "missions\"") != std::string::npos,
               "the new clock reaches Discord", last);
     }
 

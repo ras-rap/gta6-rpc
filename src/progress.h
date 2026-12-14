@@ -6,8 +6,9 @@
 // How much of the story the save has finished, read through ViceHook's `flow` command: the flow's finished nodes,
 // counted over the distinct mission names in it.
 struct StoryProgress {
-    int done = 0;      // distinct mission titles in the finished dictionary
-    int total = 0;     // distinct mission titles in the flow
+    std::string mission;  // a mission whose own script is running and whose flow node is active; empty otherwise
+    int done = 0;         // distinct mission titles in the finished dictionary
+    int total = 0;        // distinct mission titles in the flow
     bool available = false;
 };
 
@@ -16,6 +17,7 @@ public:
     StoryTracker();
 
     void PollFinished();  // script fiber only; the finished flow nodes
+    void PollMission();   // script fiber only; which mission, if any, is running right now
     const StoryProgress& Get() const { return state_; }
 
     // Reads that came back empty one after another: the caller backs off instead of scanning the heaps again at

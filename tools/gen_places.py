@@ -23,6 +23,11 @@ OUT = "src/places.inc"
 STREET = re.compile(r"(?i)\b(dr|ave|st|rd|blvd|hwy|ln|pl|way|ct|ter|pkwy|expy|cir|sq|trl|loop|fwy|rte|bridge)$")
 
 
+def cstr(text):
+    """A C string literal's contents: quotes and backslashes escaped."""
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--file", help="read the landmark list from this file instead of the URL")
@@ -52,11 +57,13 @@ def main():
         if len(parts) < 2:
             skipped += 1
             continue
+        # The landmark's own name ("Jason's House"), its neighbourhood, and the wider area it sits in.
+        landmark = parts[0].strip('"')
         area = parts[-1]
         district = parts[-2] if len(parts) >= 3 and parts[-2] != area else ""
         if STREET.search(district) or any(ch.isdigit() for ch in district):
             district = ""
-        key = (district, area)
+        key = (landmark, district, area)
         if key not in index:
             index[key] = len(names)
             names.append(key)
@@ -71,24 +78,25 @@ def main():
         "#pragma once",
         "#include <cstdint>",
         "",
-        "struct PlaceName { const char* district; const char* area; };",
+        "// A landmark, its neighbourhood (empty when the landmark only carries the wider area) and that area.",
+        "struct PlaceName { const char* landmark; const char* district; const char* area; };",
         "",
         "inline const PlaceName kPlaceNames[] = {",
     ]
-    for district, area in names:
-        lines.append(f'    {{"{district}", "{area}"}},')
+    for landmark, district, area in names:
+        lines.append(f'    {{"{cstr(landmark)}", "{cstr(district)}", "{cstr(area)}"}},')
     lines += [
         "};",
         "",
-        "struct Place { float x, y; uint16_t name; };",
+        "struct PlaceRow { float x, y; uint16_t name; };",
         "",
-        "inline const Place kPlaces[] = {",
+        "inline const PlaceRow kPlaceRows[] = {",
     ]
     for x, y, name in rows:
         lines.append(f"    {{{x:.1f}f, {y:.1f}f, {name}}},")
     lines += [
         "};",
-        "inline constexpr unsigned kPlaceCount = sizeof(kPlaces) / sizeof(kPlaces[0]);",
+        "inline constexpr unsigned kPlaceRowCount = sizeof(kPlaceRows) / sizeof(kPlaceRows[0]);",
         "inline constexpr unsigned kPlaceNameCount = sizeof(kPlaceNames) / sizeof(kPlaceNames[0]);",
         "",
     ]

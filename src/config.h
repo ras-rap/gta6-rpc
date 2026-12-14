@@ -10,6 +10,7 @@ struct Config {
     std::string smallImage;
     int refreshSeconds = 15;  // shortest gap between two SET_ACTIVITY frames (Discord allows 5 per 20 s)
     bool showClock = true;
+    bool showPlaytime = true;
     bool showProgress = true;
     bool noticeAtStart = true;
 };

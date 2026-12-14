@@ -13,6 +13,7 @@
 #include "layer.h"
 #include "natives.h"
 #include "places.h"
+#include "playtime.h"
 #include "progress.h"
 #include "version.h"
 #include "vhapi.h"
@@ -26,15 +27,19 @@ constexpr uint64_t kLeadTwo = 0xFBF1DAE41545B75Dull;  // player_story000_01
 constexpr uint64_t kIsPedMale = 0x8B7745B99260A055ull;
 constexpr DWORD kTickMs = 250;
 constexpr DWORD kFinishedPollMs = 60000;  // each poll scans the game's script heaps, so not every frame
+constexpr DWORD kMissionPollMs = 6000;    // which mission is running: a flow read and a thread sweep
 constexpr size_t kMaxText = 128;         // Discord's limit for details and state
 constexpr size_t kMaxButtonLabel = 32;   // Discord's limit for a button's label
 
 Config g_config;
 LayerInfo g_layer;
 StoryTracker g_story;
+PlayClock g_play;
 DiscordRpc g_rpc;
 int64_t g_sessionStartMs = 0;
+uint64_t g_startTick = 0;
 DWORD g_lastFinishedPoll = 0;
+DWORD g_lastMissionPoll = 0;
 bool g_started = false;
 bool g_noticeShown = false;
 std::string g_notice;
@@ -82,25 +87,34 @@ std::string LayerText() {
     return text;
 }
 
-Activity BuildActivity(const GameState& state) {
+void AppendPart(std::string& line, const std::string& part) {
+    if (part.empty()) return;
+    if (!line.empty()) line += " \xC2\xB7 ";
+    line += part;
+}
+
+Activity BuildActivity(const GameState& state, int64_t nowMs) {
     const StoryProgress& story = g_story.Get();
     Activity activity;
     // Who, and what the game is running under: the layer's name is on the card itself, since a client that does not
     // show the button would otherwise hide it.
     activity.details = CharacterName(state) + " \xC2\xB7 " + LayerLabel();
-    // Where, when, and how far: the nearest named place, the in-game clock, the missions the save has finished.
-    const std::string place = PlaceAt(state.x, state.y);
-    if (!place.empty()) activity.state = place;
+    // Where: the mission being played, else the landmark you are standing at, else the neighbourhood.
+    const Place place = NearestPlace(state.x, state.y);
+    if (!story.mission.empty())
+        AppendPart(activity.state, story.mission);
+    else if (!place.landmark.empty())
+        AppendPart(activity.state, place.landmark);
+    else
+        AppendPart(activity.state, place.label);
     if (g_config.showClock) {
         char clock[8];
         snprintf(clock, sizeof clock, "%02d:%02d", state.hour, state.minute);
-        if (!activity.state.empty()) activity.state += " \xC2\xB7 ";
-        activity.state += clock;
+        AppendPart(activity.state, clock);
     }
-    if (g_config.showProgress && story.available && story.total > 0) {
-        if (!activity.state.empty()) activity.state += " \xC2\xB7 ";
-        activity.state += std::to_string(story.done) + "/" + std::to_string(story.total) + " missions";
-    }
+    if (g_config.showPlaytime) AppendPart(activity.state, FormatPlaytime(g_play.Seconds(nowMs)) + " played");
+    if (g_config.showProgress && story.available && story.total > 0)
+        AppendPart(activity.state, std::to_string(story.done) + "/" + std::to_string(story.total) + " missions");
     activity.largeImage = g_config.largeImage;
     activity.smallImage = g_config.smallImage;
     if (!g_layer.url.empty()) {  // the layer's project page: one image, one button, no per-layer asset to upload
@@ -129,8 +143,10 @@ void EnsureIni(const std::wstring& path) {
         "smallImage=\r\n"
         "; The shortest gap between two presence updates, in seconds (Discord takes 5 per 20 s, so 5 is the floor).\r\n"
         "refreshSeconds=15\r\n"
-        "; What the presence shows beside where you are: the in-game clock, and the missions finished.\r\n"
+        "; What the presence shows beside where you are: the in-game clock, the time played with the plugin loaded, the\r\n"
+        "; missions finished.\r\n"
         "showClock=1\r\n"
+        "showPlaytime=1\r\n"
         "showProgress=1\r\n"
         "; A notice in game with the layer, its version and the game build, once per start.\r\n"
         "noticeAtStart=1\r\n";
@@ -150,6 +166,8 @@ void EnsureStarted() {
     g_config = LoadConfig(folder + L"\\GTA6RPC.ini");
     g_layer = DetectLayer();
     g_sessionStartMs = SessionStartMs();
+    g_startTick = GetTickCount64();
+    g_play.Begin(folder + L"\\GTA6RPC-playtime.txt", g_sessionStartMs);
 
     logLine(("GTA6RPC " GTA6RPC_VERSION ": layer " + (g_layer.detail.empty() ? std::string("unknown") : g_layer.detail) +
              "; version " + (g_layer.version.empty() ? std::string("unknown") : g_layer.version) + "; game build " +
@@ -174,6 +192,10 @@ void EnsureStarted() {
 void PollStory() {
     if (!g_story.CanQuery()) return;
     const DWORD now = GetTickCount();
+    if (now - g_lastMissionPoll >= kMissionPollMs) {
+        g_lastMissionPoll = now;
+        g_story.PollMission();
+    }
     const DWORD backoff = kFinishedPollMs << (g_story.Failures() < 3 ? g_story.Failures() : 3);
     if (now - g_lastFinishedPoll >= backoff) {
         g_lastFinishedPoll = now;
@@ -184,14 +206,16 @@ void PollStory() {
 void scriptMain() {
     EnsureStarted();
     for (;;) {
+        const int64_t nowMs = g_sessionStartMs + static_cast<int64_t>(GetTickCount64() - g_startTick);
         GameState state = ReadGameState();
         PollStory();
+        g_play.Checkpoint(nowMs);
         if (state.ok) {
             if (!g_noticeShown) {
                 g_noticeShown = true;
                 if (g_config.noticeAtStart && !g_notice.empty()) showNotification(g_notice.c_str());
             }
-            g_rpc.Set(BuildActivity(state));
+            g_rpc.Set(BuildActivity(state, nowMs));
         }
         WAIT(kTickMs);
     }
@@ -202,6 +226,7 @@ void scriptMain() {
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) scriptRegister(module, scriptMain);
     if (reason == DLL_PROCESS_DETACH) {
+        g_play.Save(g_sessionStartMs + static_cast<int64_t>(GetTickCount64() - g_startTick));
         g_rpc.Stop();
         scriptUnregister(module);
     }
