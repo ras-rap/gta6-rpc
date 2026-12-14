@@ -2,6 +2,10 @@
 
 #include <windows.h>
 
+#include <cctype>
+
+#include "app_id.h"
+
 namespace {
 
 std::string ReadString(const std::wstring& path, const wchar_t* key, const wchar_t* fallback) {
@@ -43,9 +47,21 @@ std::wstring ModsFolder() {
     return folder.substr(0, slash);
 }
 
+bool ValidAppId(const std::string& id) {
+    if (id.size() < 17 || id.size() > 20) return false;
+    for (unsigned char c : id)
+        if (!isdigit(c)) return false;
+    return true;
+}
+
 Config LoadConfig(const std::wstring& iniPath) {
     Config c;
     c.clientId = ReadString(iniPath, L"clientId", L"");
+    if (!ValidAppId(c.clientId)) {
+        // Nothing usable in the ini: fall back to the application this build shipped with, if it shipped with one.
+        c.clientId = ValidAppId(GTA6RPC_APP_ID) ? GTA6RPC_APP_ID : "";
+        c.clientIdFromBuild = !c.clientId.empty();
+    }
     c.largeImage = ReadString(iniPath, L"largeImage", L"gta6");
     c.smallImage = ReadString(iniPath, L"smallImage", L"");
     c.refreshSeconds = ReadInt(iniPath, L"refreshSeconds", c.refreshSeconds);

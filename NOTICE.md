@@ -29,6 +29,12 @@ builds, their names and their repositories, and it keeps only the entries whose 
 (VODKA, larp, Darner, foxhound, VIctory) come from the projects' own pages; VODKA's README links larp, Darner and
 itself. No tracker or project content is copied here, only names and links.
 
+## Discord application
+
+A build may carry a Discord application id (`GTA6RPC_APP_ID`, `src/app_id.h`) that its author made. An application id
+is not a secret: it is sent in the IPC handshake on every player's PC and only decides which app's name and art the
+card shows. This project ships with none.
+
 ## Discord Rich Presence
 
 The Discord IPC protocol (named pipe, op-0 handshake, op-1 `SET_ACTIVITY`, op-3/op-4 ping) is implemented here from

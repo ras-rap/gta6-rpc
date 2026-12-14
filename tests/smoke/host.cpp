@@ -7,6 +7,7 @@
 //   smoketest.exe reconnect   Discord hangs up after the first presence and the plugin has to come back
 //   smoketest.exe vodka       VODKA: larp-image-*.dll as the game image, vodka.exe as the layer exe
 //   smoketest.exe fork        a Lab build (MiniXS) named in ViceHook's layer line
+//   smoketest.exe shipped     a build with a Discord application id baked in, and no id in GTA6RPC.ini
 #include <windows.h>
 
 #include <chrono>
@@ -143,8 +144,9 @@ int main(int argc, char** argv) {
     const bool reconnect = mode == "reconnect";
     const bool vodka = mode == "vodka";
     const bool fork = mode == "fork";
-    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect && !vodka && !fork)) {
-        printf("usage: smoketest.exe normal|noflow|noini|reconnect|vodka|fork\n");
+    const bool shipped = mode == "shipped";
+    if (argc != 2 || (mode != "normal" && !noFlow && !noIni && !reconnect && !vodka && !fork && !shipped)) {
+        printf("usage: smoketest.exe normal|noflow|noini|reconnect|vodka|fork|shipped\n");
         return 2;
     }
 
@@ -173,8 +175,9 @@ int main(int argc, char** argv) {
             return 2;
         }
         fprintf(ini,
-                "[discord]\nclientId=123456789012345678\nlargeImage=gta6\nsmallImage=\nrefreshSeconds=5\n"
-                "showClock=1\nshowProgress=1\nshowVehicle=1\nnoticeAtStart=1\n");
+                "[discord]\nclientId=%s\nlargeImage=gta6\nsmallImage=\nrefreshSeconds=5\n"
+                "showClock=1\nshowProgress=1\nshowVehicle=1\nnoticeAtStart=1\n",
+                shipped ? "" : "123456789012345678");
         fclose(ini);
     }
 
@@ -214,7 +217,7 @@ int main(int argc, char** argv) {
         return g_failures ? 1 : 0;
     }
 
-    std::wstring asiPath = folder + L"\\GTA6RPC.asi";
+    std::wstring asiPath = folder + (shipped ? L"\\GTA6RPC-shipped.asi" : L"\\GTA6RPC.asi");
     HMODULE plugin = LoadLibraryW(asiPath.c_str());
     Check(plugin != nullptr, "the plugin DLL loads", plugin ? "" : "LoadLibraryW failed");
     if (!plugin) {
@@ -245,8 +248,10 @@ int main(int argc, char** argv) {
     }
     printf("frame: %s\n", first.c_str());
 
-    Check(discord.handshake == "{\"v\":1,\"client_id\":\"123456789012345678\"}", "handshake carries the configured "
-          "client id", discord.handshake);
+    Check(discord.handshake == (shipped ? "{\"v\":1,\"client_id\":\"987654321098765432\"}"
+                                        : "{\"v\":1,\"client_id\":\"123456789012345678\"}"),
+          shipped ? "the handshake carries the id baked into the build" : "handshake carries the configured client id",
+          discord.handshake);
     Check(WaitFor([&] {
               std::lock_guard<std::mutex> guard(discord.lock);
               return discord.pong == "pingtest";
@@ -260,7 +265,9 @@ int main(int argc, char** argv) {
     lastNotice(notice, sizeof notice);
     Check(std::strstr(notice, "GTA6RPC") != nullptr, "the start notice is shown in game", notice);
 
-    if (fork) {
+    if (shipped) {
+        Check(first.find("\"buttons\"") != std::string::npos, "a shipped build still fills the card", first);
+    } else if (fork) {
         Check(first.find("\"buttons\":[{\"label\":\"MiniXS 1.2.0\",\"url\":\"https://github.com/Androtim/MiniXS\"}]") !=
                   std::string::npos,
               "a Lab build named in the layer line is linked instead of the layer under it", first);

@@ -119,8 +119,9 @@ void EnsureIni(const std::wstring& path) {
         "; GTA6RPC.ini: Discord Rich Presence for GTA VI story mode, driven by a ViceHook plugin.\r\n"
         "; Keep it beside ViceHook.dll, in your layer's mods folder.\r\n"
         "[discord]\r\n"
-        "; The application id of a Discord app you own (discord.com/developers/applications); presence stays off\r\n"
-        "; while this is empty. Give the app the name you want the presence to show.\r\n"
+        "; The application id of a Discord app (discord.com/developers/applications). Leave it empty to use the one\r\n"
+        "; this build ships with; with neither, the presence stays off. The app's name is what Discord shows as the\r\n"
+        "; game title.\r\n"
         "clientId=\r\n"
         "; Asset keys uploaded to that app; leave empty for no image.\r\n"
         "largeImage=gta6\r\n"
@@ -155,9 +156,12 @@ void EnsureStarted() {
              (g_layer.gameBuild.empty() ? std::string("unknown") : g_layer.gameBuild))
                 .c_str());
     if (g_config.clientId.empty()) {
-        logLine("GTA6RPC: clientId is empty in GTA6RPC.ini: presence is off (see the README)");
+        logLine("GTA6RPC: no Discord application id in GTA6RPC.ini and none in this build: presence is off");
         g_notice = "GTA6RPC: set clientId in GTA6RPC.ini (" + LayerText() + ")";
     } else {
+        logLine((std::string("GTA6RPC: Discord application ") + g_config.clientId +
+                 (g_config.clientIdFromBuild ? " (shipped with this build)" : " (from GTA6RPC.ini)"))
+                    .c_str());
         g_rpc.Start(g_config.clientId, g_config.refreshSeconds);
         g_notice = "GTA6RPC: " + LayerText();
     }

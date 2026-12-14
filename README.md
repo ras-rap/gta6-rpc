@@ -53,15 +53,33 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 
 ## Discord application
 
-Rich Presence is per Discord application, and only you can make one, so the plugin ships without an id:
+Presence belongs to a Discord application, and the id of one has to be known. A build can carry it, so players have
+nothing to set up:
 
-1. Open <https://discord.com/developers/applications> and make an application. Its name is what Discord shows as the
-   game title, so call it `Grand Theft Auto VI`.
-2. Copy **Application ID** into `clientId=` in `GTA6RPC.ini`. An id Discord does not know is answered with
-   `4000 Invalid Client ID`, which the plugin writes to `ViceHook.log` and then retries.
-3. Optional: under **Rich Presence → Art Assets**, upload an image with the key `gta6` (the large one). Set
-   `largeImage=` to another key, or to empty for no image. With an image set, hover it to see the layer line; without
-   one Discord ignores the text beside it, and the layer only appears in the corner notice and in `ViceHook.log`.
+- **A build shipped with an id** (`build.bat <app id>`, see *Ship it for other players*) needs nothing: start the game.
+- **A build without one** asks for your own application:
+  1. Open <https://discord.com/developers/applications> and make an application. Its name is what Discord shows as the
+     game title, so call it `Grand Theft Auto VI`.
+  2. Copy **Application ID** into `clientId=` in `GTA6RPC.ini`. An id Discord does not know is answered with
+     `4000 Invalid Client ID`, which the plugin writes to `ViceHook.log` and then retries.
+  3. Optional: under **Rich Presence → Art Assets**, upload an image with the key `gta6` (the large one). Set
+     `largeImage=` to another key, or to empty for no image.
+
+## Ship it for other players
+
+A Discord application id is public: it is in the handshake on every player's PC, and it cannot be used to do anything
+but show a card. So the build can carry yours and players need no developer account:
+
+1. Make the application once, as above, and upload the `gta6` asset once. Everyone's card then uses your app's name
+   and picture.
+2. Build with the id: `build.bat 123456789012345678`. It is compiled in as `GTA6RPC_APP_ID` (`src/app_id.h`); an id
+   that is not 17 to 20 digits is ignored and the plugin says so in `ViceHook.log`.
+3. `GTA6RPC.ini` still wins when a player puts an id in it, so anyone who wants their own card title can have it.
+4. Ship `GTA6RPC.asi` and `README.md`; do not ship `ViceHook.dll` unless you must, and then follow ViceHook's own
+   [shipping notes](https://github.com/0x000NULL/vicehook#shipping-vicehook-with-your-mod).
+
+What breaks it: deleting or renaming the application stops the card for every player at once, and Discord answers a
+deleted or unknown id with `4000 Invalid Client ID`. Create it under an account you control and keep it.
 
 ## The layer button
 
@@ -212,12 +230,13 @@ smoketest.exe noini
 smoketest.exe reconnect
 smoketest.exe vodka
 smoketest.exe fork
+smoketest.exe shipped
 ```
 
 It checks the handshake, the payload (lead, chapter, mission, clock, finished missions, the layer button), the PONG
 answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`, that a Lab
-build (MiniXS) is linked instead of the layer under it,
-that a clock change inside the refresh window is held back and then sent, that the presence comes back after Discord
+build (MiniXS) is linked instead of the layer under it, that a build with an application id baked in uses it when the
+ini has none, that a clock change inside the refresh window is held back and then sent, that the presence comes back after Discord
 hangs up, that a missing `GTA6RPC.ini` is written from the template, and that nothing is sent while `clientId` is
 empty. What it cannot check is the game itself: the natives, the flow and the layer are stand-ins.
 

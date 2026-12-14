@@ -4,7 +4,8 @@
 
 // GTA6RPC.ini, read once at plugin load from the folder ViceHook.dll sits in (the layer's mods folder).
 struct Config {
-    std::string clientId;     // Discord application id; empty = the mod stays idle
+    std::string clientId;     // Discord application id: the ini's, else the one this build ships with; empty = idle
+    bool clientIdFromBuild = false;
     std::string largeImage;   // asset key uploaded to that application, or empty
     std::string smallImage;
     int refreshSeconds = 15;  // shortest gap between two SET_ACTIVITY frames (Discord allows 5 per 20 s)
@@ -18,6 +19,9 @@ struct Config {
 std::wstring ModsFolder();
 
 Config LoadConfig(const std::wstring& iniPath);
+
+// A Discord application id: 17 to 20 digits. Anything else is a typo, not an id.
+bool ValidAppId(const std::string& id);
 
 // UTF-8 -> UTF-16 and back, for the few Win32 calls that need wide strings.
 std::wstring Widen(const std::string& utf8);
