@@ -7,6 +7,7 @@ tests/smoke/*.lib
 tests/smoke/*.exp
 tests/smoke/*.asi
 tests/smoke/*.ini
+tests/smoke/GTA6RPC-playtime.txt
 tests/smoke/*.log
 tests/smoke/out.txt
 tests/smoke/asi/
