@@ -11,9 +11,7 @@ struct Config {
     std::string largeImage;   // asset key uploaded to that application, or empty
     std::string smallImage;
     int refreshSeconds = 15;      // shortest gap between two SET_ACTIVITY frames (Discord allows 5 per 20 s)
-    int playedBeforeMinutes = 0;  // time the player says they had played before the plugin was installed
     bool showClock = true;
-    bool showPlaytime = true;
     bool showProgress = true;
     bool noticeAtStart = true;
 };
@@ -21,9 +19,9 @@ struct Config {
 // Folder ViceHook.dll was loaded from, without a trailing backslash; empty when it is not loaded.
 std::wstring ModsFolder();
 
-// Where GTA6RPC.ini and the playtime file live: beside the .asi when the loader keeps it and a GTA6RPC.ini is already
-// there (VISE loads plugins\*.asi in place), else in the layer's plugins folder, else beside ViceHook.dll (an older
-// ViceHook copies its .asi files to %TEMP%, so its own folder is the one that stays put).
+// Where GTA6RPC.ini lives: beside the .asi when the loader keeps it there (VISE loads plugins\*.asi in place), else in
+// the layer's plugins folder, else beside ViceHook.dll (an older ViceHook copies its .asi files to %TEMP%, so its own
+// folder is the one that stays put).
 std::wstring ConfigFolder(HMODULE self);
 
 Config LoadConfig(const std::wstring& iniPath);

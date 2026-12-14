@@ -5,14 +5,14 @@ Discord Rich Presence for Grand Theft Auto VI story mode, as a ViceHook `.asi` p
 ```
 Playing Grand Theft Auto VI
 Jason · VODKA 0.7.0
-Jason's House · 09:48 · 12h 41m played · 3/148 missions
+Jason's House · 09:48 · 3/148 missions
 [ VODKA 0.7.0 ]                      <- one button, linking to the layer's page
 ```
 
 On a mission, the second line names it instead of the place:
 
 ```
-Gone Fishing · 09:52 · 12h 44m played · 3/148 missions
+Gone Fishing · 09:52 · 3/148 missions
 ```
 
 Discord shows the elapsed time under the card, counted from the moment the game process started. One image asset is
@@ -23,7 +23,6 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 | who you are playing | the player ped's 64-bit model key against the two story leads, and the ped's sex for Jason or Lucia |
 | where you are | `GET_ENTITY_COORDS` against gtadb.org's landmark list: the landmark you are standing at within 60 m ("Jason's House"), else its neighbourhood ("Washington Beach, Vice Beach"), else the town or county |
 | the mission you are on | a mission whose own script is a running script thread and whose flow node is active |
-| time played | counted by the plugin and kept in `GTA6RPC-playtime.txt`, plus `playedBefore=` from the ini; the game exposes no playtime to scripts |
 | layer and its version, the button | ViceHook's `getLayerName`, the layer exe's file version, the table below |
 | in-game clock | `GET_CLOCK_HOURS`, `GET_CLOCK_MINUTES` |
 | finished missions | the flow's finished nodes, counted over the 148 distinct mission names in it |
@@ -59,10 +58,10 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 
 Under VODKA's VISE, plugins are loaded from `plugins\*.asi` instead, so `GTA6RPC.asi` and its `GTA6RPC.ini` go
 in `C:\Users\<you>\AppData\Local\VODKA\plugins`. Setting `enable_plugin_watch = true` in `vise.ini` makes VISE
-reload a plugin when its file changes, so an updated `.asi` takes effect without restarting the game. `GTA6RPC.ini` and `GTA6RPC-playtime.txt` are written beside
-the `.asi` whenever the loader keeps it in its own folder (VISE does); when the loader copies plugins to `%TEMP%`
-(older ViceHook), they go beside `ViceHook.dll` instead. `ViceHook.log` says which folder was chosen:
-`GTA6RPC 1.1.0: settings and playtime in ...`.
+reload a plugin when its file changes, so an updated `.asi` takes effect without restarting the game. `GTA6RPC.ini` is
+written beside the `.asi` whenever the loader keeps it in its own folder (VISE does); when the loader copies plugins to
+`%TEMP%` (older ViceHook), it goes beside `ViceHook.dll` instead. `ViceHook.log` says which folder was chosen:
+`GTA6RPC 1.2.0: settings in ...`.
 4. Fill in `clientId` (below) and press Insert again, or restart the game.
 
 ## Discord application
@@ -209,18 +208,16 @@ running mission's script thread is matched against; 98 of the 182 nodes carry on
 
 ## GTA6RPC.ini
 
-Written beside `ViceHook.dll` on the first run, and read again at the next game start (Insert reloads the plugin, so
-it picks up edits without a restart).
+Written beside the `.asi` on the first run, and read again at the next game start (Insert, or VISE's plugin watcher,
+reloads it without a restart).
 
 ```ini
 [discord]
-clientId=                  ; your Discord application id; empty = presence off
+clientId=                  ; your own Discord application id; empty = the one this build ships with
 largeImage=gta6            ; asset key uploaded to that application; empty = no image
 smallImage=                ; second, smaller asset key
 refreshSeconds=15          ; shortest gap between two presence updates; 5 is the floor
 showClock=1                ; the in-game clock in the second line
-showPlaytime=1             ; the time played, from the plugin's first run plus playedBefore
-playedBefore=0             ; hours already played before that, e.g. 12 or 12:30
 showProgress=1             ; finished missions in the second line
 noticeAtStart=1            ; the corner notice with the layer and game build
 ```
@@ -234,18 +231,17 @@ noticeAtStart=1            ; the corner notice with the layer and game build
   script (the content id of the mission) is one of the running script threads (`SCRIPT_THREAD_ITERATOR_*` and
   `_GET_HASH_OF_THREAD`, matched against the joaat of the mission's content id). If the thread hashes do not name one,
   no mission is shown rather than a guess.
-- **Total playtime from the game.** There is no playtime stat a script can read (`STATS::STAT_ID_GET_INT` needs stat
-  ids that are not mapped, and the save format documentation has no playtime field), so `12h 41m played` is the time
-  the plugin has seen since you installed it. Put what came before in `playedBefore=` (hours, or `H:MM`) and it is
-  added to the total.
+- **Time played, session or total.** Discord counts the session itself, from the card's start timestamp, and the game
+  keeps no playtime a script can read: the save's `Stats_2` block holds 23,760 stats and none of them is a playtime
+  counter (its `totaltime` metric does not move between autosaves), and no screen in the game shows one either. The
+  plugin therefore tracks no time at all.
 - **A place name from the game itself.** The 6,829 native ids of build 1.0.2.1 have no zone, district or area-name
   getter, and `GET_STREET_NAME_AT_COORD` returns hashes with no name lookup native beside them. The place comes from
   community-placed landmarks instead: it is the nearest one within 1.5 km, so into the wilderness it names the town or
   county rather than a neighbourhood, and a spot far from every landmark shows no place at all.
 - **Bank balance.** `GET_PED_MONEY` is the carried cash, which the game caps at $20,000, so it says little about
   progress.
-- **Total playtime across saves.** The game exposes no playtime stat to scripts; the elapsed time Discord shows is
-  this session.
+
 
 ## How it works
 

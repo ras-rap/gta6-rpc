@@ -13,7 +13,6 @@
 #include "layer.h"
 #include "natives.h"
 #include "places.h"
-#include "playtime.h"
 #include "progress.h"
 #include "version.h"
 #include "vhapi.h"
@@ -34,10 +33,8 @@ constexpr size_t kMaxButtonLabel = 32;   // Discord's limit for a button's label
 Config g_config;
 LayerInfo g_layer;
 StoryTracker g_story;
-PlayClock g_play;
 DiscordRpc g_rpc;
 int64_t g_sessionStartMs = 0;
-uint64_t g_startTick = 0;
 HMODULE g_self = nullptr;
 DWORD g_lastFinishedPoll = 0;
 DWORD g_lastMissionPoll = 0;
@@ -94,7 +91,7 @@ void AppendPart(std::string& line, const std::string& part) {
     line += part;
 }
 
-Activity BuildActivity(const GameState& state, int64_t nowMs) {
+Activity BuildActivity(const GameState& state) {
     const StoryProgress& story = g_story.Get();
     Activity activity;
     // Who, and what the game is running under: the layer's name is on the card itself, since a client that does not
@@ -113,9 +110,6 @@ Activity BuildActivity(const GameState& state, int64_t nowMs) {
         snprintf(clock, sizeof clock, "%02d:%02d", state.hour, state.minute);
         AppendPart(activity.state, clock);
     }
-    if (g_config.showPlaytime)
-        AppendPart(activity.state,
-                   FormatPlaytime(g_play.Seconds(nowMs) + g_config.playedBeforeMinutes * 60ll) + " played");
     if (g_config.showProgress && story.available && story.total > 0)
         AppendPart(activity.state, std::to_string(story.done) + "/" + std::to_string(story.total) + " missions");
     activity.largeImage = g_config.largeImage;
@@ -146,13 +140,9 @@ void EnsureIni(const std::wstring& path) {
         "smallImage=\r\n"
         "; The shortest gap between two presence updates, in seconds (Discord takes 5 per 20 s, so 5 is the floor).\r\n"
         "refreshSeconds=15\r\n"
-        "; What the presence shows beside where you are: the in-game clock, the time played with the plugin loaded, the\r\n"
-        "; missions finished.\r\n"
+        "; What the presence shows beside where you are: the in-game clock and the missions finished. Discord shows the\r\n"
+        "; time this session has lasted by itself.\r\n"
         "showClock=1\r\n"
-        "showPlaytime=1\r\n"
-        "; Time played before this plugin was installed, in H:MM or whole hours: the game keeps no playtime a script can\r\n"
-        "; read, so the plugin counts from its first run, and this adds what came before.\r\n"
-        "playedBefore=0\r\n"
         "showProgress=1\r\n"
         "; A notice in game with the layer, its version and the game build, once per start.\r\n"
         "noticeAtStart=1\r\n";
@@ -170,11 +160,9 @@ void EnsureStarted() {
     const std::wstring folder = ConfigFolder(g_self);
     EnsureIni(folder + L"\\GTA6RPC.ini");
     g_config = LoadConfig(folder + L"\\GTA6RPC.ini");
-    logLine(("GTA6RPC " GTA6RPC_VERSION ": settings and playtime in " + Narrow(folder)).c_str());
+    logLine(("GTA6RPC " GTA6RPC_VERSION ": settings in " + Narrow(folder)).c_str());
     g_layer = DetectLayer();
     g_sessionStartMs = SessionStartMs();
-    g_startTick = GetTickCount64();
-    g_play.Begin(folder + L"\\GTA6RPC-playtime.txt", g_sessionStartMs);
 
     if (!vhapi::getLayerName)
         logLine(GetModuleHandleW(L"vise_core.dll")
@@ -218,16 +206,14 @@ void PollStory() {
 void scriptMain() {
     EnsureStarted();
     for (;;) {
-        const int64_t nowMs = g_sessionStartMs + static_cast<int64_t>(GetTickCount64() - g_startTick);
         GameState state = ReadGameState();
         PollStory();
-        g_play.Checkpoint(nowMs);
         if (state.ok) {
             if (!g_noticeShown) {
                 g_noticeShown = true;
                 if (g_config.noticeAtStart && !g_notice.empty()) showNotification(g_notice.c_str());
             }
-            g_rpc.Set(BuildActivity(state, nowMs));
+            g_rpc.Set(BuildActivity(state));
         }
         WAIT(kTickMs);
     }
@@ -241,7 +227,6 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         scriptRegister(module, scriptMain);
     }
     if (reason == DLL_PROCESS_DETACH) {
-        g_play.Save(g_sessionStartMs + static_cast<int64_t>(GetTickCount64() - g_startTick));
         g_rpc.Stop();
         scriptUnregister(module);
     }

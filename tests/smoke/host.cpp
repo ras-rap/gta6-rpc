@@ -170,14 +170,6 @@ int main(int argc, char** argv) {
 
     const std::wstring iniPath = folder + L"\\GTA6RPC.ini";
     DeleteFileW(iniPath.c_str());
-    {  // two hours five minutes played before this session, so the card's playtime is a fixed value
-        FILE* played = nullptr;
-        _wfopen_s(&played, (folder + L"\\GTA6RPC-playtime.txt").c_str(), L"w");
-        if (played) {
-            fputs("7500\n", played);
-            fclose(played);
-        }
-    }
     if (!noIni) {
         FILE* ini = nullptr;
         _wfopen_s(&ini, iniPath.c_str(), L"w");
@@ -187,7 +179,7 @@ int main(int argc, char** argv) {
         }
         fprintf(ini,
                 "[discord]\nclientId=%s\nlargeImage=gta6\nsmallImage=\nrefreshSeconds=5\n"
-                "showClock=1\nshowProgress=1\nnoticeAtStart=1\nplayedBefore=1:30\n",
+                "showClock=1\nshowProgress=1\nnoticeAtStart=1\n",
                 shipped ? "" : "123456789012345678");
         fclose(ini);
     }
@@ -277,7 +269,7 @@ int main(int argc, char** argv) {
     Check(std::strstr(notice, "GTA6RPC") != nullptr, "the start notice is shown in game", notice);
 
     if (mission) {
-        Check(first.find("\"state\":\"Gone Fishing \xC2\xB7 14:32 \xC2\xB7 3h 35m played \xC2\xB7 3/148 missions\"") !=
+        Check(first.find("\"state\":\"Gone Fishing \xC2\xB7 14:32 \xC2\xB7 3/148 missions\"") !=
                   std::string::npos,
               "a running mission's script names it, in place of where you are", first);
     } else if (shipped) {
@@ -309,17 +301,17 @@ int main(int argc, char** argv) {
     } else if (noFlow) {
         Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
               "the card still names the lead and the layer without the flow", first);
-        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32 \xC2\xB7 3h 35m played\"") != std::string::npos,
-              "the place, the clock and the time played are there, without a mission count", first);
+        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32\"") != std::string::npos,
+              "the place and the clock are there, without a mission count", first);
     } else {
         Check(first.find("\"buttons\":[{\"label\":\"larp 0.5.5\",\"url\":\"https://github.com/larpcity/larp\"}]") !=
                   std::string::npos,
               "the layer button carries the project's page", first);
         Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
               "the lead and the layer are in the details", first);
-        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32 \xC2\xB7 3h 35m played \xC2\xB7 3/148 "
+        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32 \xC2\xB7 3/148 "
                          "missions\"") != std::string::npos,
-              "the landmark, the clock, the time played and the finished missions are in the state", first);
+              "the landmark, the clock and the finished missions are in the state", first);
 
         setClock(14, 33);
         Sleep(1500);
@@ -341,7 +333,7 @@ int main(int argc, char** argv) {
             last = discord.activities.back();
         }
         printf("frame: %s\n", last.c_str());
-        Check(last.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:33 \xC2\xB7 3h 35m played \xC2\xB7 3/148 "
+        Check(last.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:33 \xC2\xB7 3/148 "
                         "missions\"") != std::string::npos,
               "the new clock reaches Discord", last);
     }
