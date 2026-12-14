@@ -38,8 +38,9 @@ itself. No tracker or project content is copied here, only names and links.
 
 ## Loaders
 
-The plugin is built against ViceHook's ABI (MIT, see above) and runs under ViceHook itself or under VISE, which hosts
-ViceHook-ABI plugins through its own compatibility layer. VISE is not bundled, copied or called directly: the plugin
+The plugin is built against ViceHook's ABI (MIT, see above) and runs under ViceHook itself or under VISE. VISE is a
+separate plugin host that runs over any layer which supports mods, and hosts ViceHook-ABI plugins through a
+compatibility layer of its own. VISE is not bundled, copied or called directly: the plugin
 only uses the documented ViceHook exports, looked up at run time. VISE's own `vise_plugin_init` ABI is not used.
 
 ## Discord application

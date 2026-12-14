@@ -166,8 +166,8 @@ void EnsureStarted() {
 
     if (!vhapi::getLayerName)
         logLine(GetModuleHandleW(L"vise_core.dll")
-                    ? "GTA6RPC: hosted by VISE, whose ViceHook layer has no getLayerName: the layer is read from the "
-                      "exe it runs in"
+                    ? "GTA6RPC: hosted by VISE, whose ViceHook compatibility layer has no getLayerName: the layer is "
+                      "read from the exe it runs in"
                     : "GTA6RPC: this ViceHook has no getLayerName: the layer is read from the exe it runs in");
     logLine(("GTA6RPC " GTA6RPC_VERSION ": layer " + (g_layer.detail.empty() ? std::string("unknown") : g_layer.detail) +
              "; version " + (g_layer.version.empty() ? std::string("unknown") : g_layer.version) + "; game build " +

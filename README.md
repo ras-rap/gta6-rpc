@@ -33,16 +33,23 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 
 - GTA VI story mode on the Xbox Series build **1.0.2.1** (`game_scarlett_master.exe`) under VIctory, darner, larp,
   VODKA or a fork of them.
-- A loader with the ViceHook ABI: **ViceHook 0.6.0 or newer** (0.9.0 is the current release), or **VISE**, which hosts
-  ViceHook-ABI plugins through its own compatibility layer (`vise_compat_vicehook_*` in `vise_core.dll`). Everything the
-  card needs is looked up with `GetProcAddress`, so a loader that lacks an export loses only that line: VISE's ViceHook
-  layer has no `getLayerName`, and the layer is then read from the exe the game runs as (`…\VODKA\vodka.exe`, `larp.exe`).
-  `flowRun` (progress and the mission line) is in 0.6.0 and later.
+- A plugin host with the ViceHook ABI: **ViceHook 0.6.0 or newer** (0.9.0 is the current release), or **VISE**. VISE is
+  a host of its own, separate from ViceHook and from any layer: it runs over whatever layer you use (VODKA, larp,
+  darner, VIctory, a fork) and hosts ViceHook-ABI plugins through a compatibility layer of its own
+  (`vise_compat_vicehook_*` in `vise_core.dll`). Everything the card needs is looked up with `GetProcAddress`, so a
+  host that lacks an export loses only that line: VISE's compatibility layer has no `getLayerName`, and the layer is
+  then read from the exe the game runs as (`vodka.exe`, `larp.exe`, …). `flowRun` (progress and the mission line) is in
+  ViceHook 0.6.0 and later.
 - Discord's desktop client, running on the same PC.
 
 ## Install
 
-1. Install [ViceHook](https://github.com/0x000NULL/vicehook/releases) and run the game once under your layer.
+The plugin needs a **plugin host**, not a particular layer. Two exist, and either one works over any layer that
+supports mods (VIctory, larp, darner, VODKA, foxhound, a fork of them):
+
+**With ViceHook**
+
+1. Install [ViceHook](https://github.com/0x000NULL/vicehook/releases) into your layer and run the game once.
 2. Copy `GTA6RPC.asi` into the layer's mods folder, the one holding `ViceHook.dll`:
 
    | Layer | Mods folder |
@@ -50,19 +57,19 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
    | VIctory and its forks | `%LOCALAPPDATA%\victory\mods` |
    | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
    | larp | the `mods` folder beside `larp.exe`, or `%LARP_MODS_DIR%` |
-   | VODKA | `%LOCALAPPDATA%\VODKA\mods` (that is where VODKA's own installer puts `vodka.exe`), or the folder in
-     `LARP_MODS_DIR` |
+   | VODKA | `%LOCALAPPDATA%\VODKA\mods`, or the folder in `LARP_MODS_DIR` |
 
-3. Start the game, or press **Insert** in game to reload every plugin. The plugin writes `GTA6RPC.ini` there on its
-   first run and says so in a corner notice: `GTA6RPC: set clientId in GTA6RPC.ini (larp · 1.0.2.1)`.
+**With VISE**
 
-Under VODKA's VISE, plugins are loaded from `plugins\*.asi` instead, so `GTA6RPC.asi` and its `GTA6RPC.ini` go
-in `C:\Users\<you>\AppData\Local\VODKA\plugins`. Setting `enable_plugin_watch = true` in `vise.ini` makes VISE
-reload a plugin when its file changes, so an updated `.asi` takes effect without restarting the game. `GTA6RPC.ini` is
-written beside the `.asi` whenever the loader keeps it in its own folder (VISE does); when the loader copies plugins to
-`%TEMP%` (older ViceHook), it goes beside `ViceHook.dll` instead. `ViceHook.log` says which folder was chosen:
-`GTA6RPC 1.2.0: settings in ...`.
-4. Fill in `clientId` (below) and press Insert again, or restart the game.
+VISE is a host of its own, independent of ViceHook and of any layer: its files (`vise_core.dll`, `xinput1_4.dll`,
+`vise.ini`) sit in the layer's folder and it hosts that layer's plugins, whatever the layer is. Its plugins are the
+`.asi` files in the `plugins` folder beside `vise_core.dll`, so copy `GTA6RPC.asi` there: with VISE in the VODKA
+folder that is `%LOCALAPPDATA%\VODKA\plugins`. Setting `enable_plugin_watch = true` in `vise.ini` makes VISE reload a
+plugin when its file changes, so a new `.asi` takes effect without restarting the game.
+
+**Then**, with either host: start the game (or press **Insert** to reload plugins). `GTA6RPC.ini` is written beside the
+`.asi` when the host keeps plugins in their own folder (VISE does); a ViceHook that copies plugins to `%TEMP%` puts it
+beside `ViceHook.dll` instead. `ViceHook.log` says which folder was used: `GTA6RPC 1.2.0: settings in ...`.
 
 ## Discord application
 
