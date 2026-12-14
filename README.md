@@ -55,6 +55,12 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 
 3. Start the game, or press **Insert** in game to reload every plugin. The plugin writes `GTA6RPC.ini` there on its
    first run and says so in a corner notice: `GTA6RPC: set clientId in GTA6RPC.ini (larp · 1.0.2.1)`.
+
+Under VODKA's VISE, plugins are loaded from `plugins\*.asi` instead, so `GTA6RPC.asi` and its `GTA6RPC.ini` go
+in `C:\Users\<you>\AppData\Local\VODKA\plugins`. `GTA6RPC.ini` and `GTA6RPC-playtime.txt` are written beside
+the `.asi` whenever the loader keeps it in its own folder (VISE does); when the loader copies plugins to `%TEMP%`
+(older ViceHook), they go beside `ViceHook.dll` instead. `ViceHook.log` says which folder was chosen:
+`GTA6RPC 1.1.0: settings and playtime in ...`.
 4. Fill in `clientId` (below) and press Insert again, or restart the game.
 
 ## Discord application

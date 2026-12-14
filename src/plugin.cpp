@@ -38,6 +38,7 @@ PlayClock g_play;
 DiscordRpc g_rpc;
 int64_t g_sessionStartMs = 0;
 uint64_t g_startTick = 0;
+HMODULE g_self = nullptr;
 DWORD g_lastFinishedPoll = 0;
 DWORD g_lastMissionPoll = 0;
 bool g_started = false;
@@ -161,9 +162,10 @@ void EnsureStarted() {
     if (g_started) return;
     g_started = true;
     vhapi::Load();
-    const std::wstring folder = ModsFolder();
+    const std::wstring folder = ConfigFolder(g_self);
     EnsureIni(folder + L"\\GTA6RPC.ini");
     g_config = LoadConfig(folder + L"\\GTA6RPC.ini");
+    logLine(("GTA6RPC " GTA6RPC_VERSION ": settings and playtime in " + Narrow(folder)).c_str());
     g_layer = DetectLayer();
     g_sessionStartMs = SessionStartMs();
     g_startTick = GetTickCount64();
@@ -224,7 +226,10 @@ void scriptMain() {
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_ATTACH) scriptRegister(module, scriptMain);
+    if (reason == DLL_PROCESS_ATTACH) {
+        g_self = module;
+        scriptRegister(module, scriptMain);
+    }
     if (reason == DLL_PROCESS_DETACH) {
         g_play.Save(g_sessionStartMs + static_cast<int64_t>(GetTickCount64() - g_startTick));
         g_rpc.Stop();

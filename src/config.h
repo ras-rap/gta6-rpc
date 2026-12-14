@@ -1,5 +1,7 @@
 #pragma once
 
+#include <windows.h>
+
 #include <string>
 
 // GTA6RPC.ini, read once at plugin load from the folder ViceHook.dll sits in (the layer's mods folder).
@@ -17,6 +19,11 @@ struct Config {
 
 // Folder ViceHook.dll was loaded from, without a trailing backslash; empty when it is not loaded.
 std::wstring ModsFolder();
+
+// Where GTA6RPC.ini and the playtime file live: beside the .asi when the loader keeps it and a GTA6RPC.ini is already
+// there (VISE loads plugins\*.asi in place), else in the layer's plugins folder, else beside ViceHook.dll (an older
+// ViceHook copies its .asi files to %TEMP%, so its own folder is the one that stays put).
+std::wstring ConfigFolder(HMODULE self);
 
 Config LoadConfig(const std::wstring& iniPath);
 

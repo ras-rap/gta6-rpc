@@ -54,6 +54,49 @@ bool ValidAppId(const std::string& id) {
     return true;
 }
 
+namespace {
+
+std::wstring FolderOf(HMODULE module) {
+    if (!module) return {};
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleFileNameW(module, path, ARRAYSIZE(path))) return {};
+    std::wstring folder = path;
+    size_t slash = folder.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return {};
+    return folder.substr(0, slash);
+}
+
+bool Exists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
+
+bool Lower(std::wstring text, std::wstring& lower) {
+    lower = text;
+    for (wchar_t& c : lower) c = static_cast<wchar_t>(towlower(c));
+    return true;
+}
+
+// An older ViceHook copies its plugins to %TEMP%\ViceHook and loads them from there: that folder is not where a
+// player's settings belong.
+bool InTempFolder(const std::wstring& folder) {
+    wchar_t temp[MAX_PATH] = {};
+    if (!GetTempPathW(ARRAYSIZE(temp), temp)) return false;
+    std::wstring a, b;
+    Lower(folder, a);
+    Lower(temp, b);
+    return a.rfind(b, 0) == 0;
+}
+
+}  // namespace
+
+std::wstring ConfigFolder(HMODULE self) {
+    const std::wstring hook = ModsFolder();
+    const std::wstring besideAsi = FolderOf(self);
+    const std::wstring ini = L"\\GTA6RPC.ini";
+    if (!besideAsi.empty() && Exists(besideAsi + ini)) return besideAsi;
+    if (!besideAsi.empty() && besideAsi != hook && !InTempFolder(besideAsi)) return besideAsi;
+    if (!hook.empty()) return hook;
+    return besideAsi;
+}
+
 Config LoadConfig(const std::wstring& iniPath) {
     Config c;
     c.clientId = ReadString(iniPath, L"clientId", L"");
