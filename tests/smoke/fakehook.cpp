@@ -51,9 +51,18 @@ VH_API uint64_t* nativeCall() {
         case 0x8B7745B99260A055ull:  // IS_PED_MALE
             g_ret[0] = 1;
             break;
-        case 0xE2DA35F466854298ull:  // IS_PED_IN_ANY_VEHICLE
-            g_ret[0] = 0;
+        case 0x6C660BB25792A0F9ull: {  // GET_ENTITY_COORDS: x and y in one cell, z in the next
+            // The Vice Regal Hotel in Washington Beach, Vice Beach: a place the location table knows.
+            const float x = 1409.4f, y = 2803.2f;
+            uint32_t packed[2];
+            std::memcpy(packed, &x, sizeof x);
+            std::memcpy(packed + 1, &y, sizeof y);
+            uint64_t cell = 0;
+            std::memcpy(&cell, packed, sizeof cell);
+            g_ret[0] = cell;
+            g_ret[1] = 0;
             break;
+        }
         case 0x3D4E6E6637D30DF7ull:  // GET_CLOCK_HOURS
             g_ret[0] = static_cast<uint64_t>(g_hour);
             break;

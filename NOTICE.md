@@ -14,6 +14,13 @@ Native names, ids and argument lists are from the GTA VI NativeDB, as shipped wi
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The per-native confidence notes in `natives.h` come from
 there too.
 
+## Place names
+
+`src/places.inc` is generated from the GTA VI landmark list published by [gtadb.org](https://gtadb.org) in
+[rolux/gtadb.org](https://github.com/rolux/gtadb.org) under CC BY 4.0: landmark data by gtadb.org and all its
+contributors, https://map.gtadb.org. Only the neighbourhood, area and position of each landmark are kept, and the
+positions are community-placed and approximate.
+
 ## Story list
 
 `src/missions.inc` is generated from ViceHook's `menu/storylist.h`, which in turn is generated from the

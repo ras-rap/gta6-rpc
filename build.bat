@@ -24,7 +24,7 @@ if not exist "%~dp0build" mkdir "%~dp0build"
 pushd "%~dp0"
 cl /nologo /LD /O2 /EHsc /W4 /WX /utf-8 /std:c++17 /MT /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN ^
   %APPID% /Fo:build\ /Fe:build\GTA6RPC.asi /I SDK\inc src\config.cpp src\discord.cpp src\gamestate.cpp ^
-  src\layer.cpp src\plugin.cpp src\progress.cpp src\vhapi.cpp ^
+  src\layer.cpp src\places.cpp src\plugin.cpp src\progress.cpp src\vhapi.cpp ^
   /link /LIBPATH:SDK\lib ViceHook.lib version.lib
 set "RC=%ERRORLEVEL%"
 popd

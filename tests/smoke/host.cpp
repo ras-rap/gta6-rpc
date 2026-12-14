@@ -272,6 +272,8 @@ int main(int argc, char** argv) {
                   std::string::npos,
               "a Lab build named in the layer line is linked instead of the layer under it", first);
     } else if (vodka) {
+        Check(first.find("\"details\":\"Jason \xC2\xB7 VODKA 0.7.0\"") != std::string::npos,
+              "the layer is on the card itself, not only in the button", first);
         Check(first.find("\"buttons\":[{\"label\":\"VODKA 0.7.0\",\"url\":\"https://github.com/skuza-oss/vodka\"}]") !=
                   std::string::npos,
               "VODKA wins over the larp image name, and its launcher's version is used", first);
@@ -290,17 +292,19 @@ int main(int argc, char** argv) {
         Check(handshakeCount == 2, "the plugin handshakes again after the pipe closed",
               std::to_string(handshakeCount));
     } else if (noFlow) {
-        Check(first.find("\"details\":\"Jason\"") != std::string::npos, "no chapter without the flow", first);
-        Check(first.find("\"state\":\"Free roam \xC2\xB7 14:32\"") != std::string::npos, "no progress without the "
-              "flow", first);
+        Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
+              "the card still names the lead and the layer without the flow", first);
+        Check(first.find("\"state\":\"Washington Beach, Vice Beach \xC2\xB7 14:32\"") != std::string::npos,
+              "the place and the clock are there, without a mission count", first);
     } else {
         Check(first.find("\"buttons\":[{\"label\":\"larp 0.5.5\",\"url\":\"https://github.com/larpcity/larp\"}]") !=
                   std::string::npos,
               "the layer button carries the project's page", first);
-        Check(first.find("\"details\":\"Jason \xC2\xB7 Chapter 2\"") != std::string::npos,
-              "the lead and the chapter are in the details", first);
-        Check(first.find("\"state\":\"Lab Fees \xC2\xB7 14:32 \xC2\xB7 3/148 missions\"") != std::string::npos,
-              "the mission, the clock and the finished missions are in the state", first);
+        Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
+              "the lead and the layer are in the details", first);
+        Check(first.find("\"state\":\"Washington Beach, Vice Beach \xC2\xB7 14:32 \xC2\xB7 3/148 missions\"") !=
+                  std::string::npos,
+              "the place, the clock and the finished missions are in the state", first);
 
         setClock(14, 33);
         Sleep(1500);
@@ -322,7 +326,8 @@ int main(int argc, char** argv) {
             last = discord.activities.back();
         }
         printf("frame: %s\n", last.c_str());
-        Check(last.find("\"state\":\"Lab Fees \xC2\xB7 14:33 \xC2\xB7 3/148 missions\"") != std::string::npos,
+        Check(last.find("\"state\":\"Washington Beach, Vice Beach \xC2\xB7 14:33 \xC2\xB7 3/148 missions\"") !=
+                  std::string::npos,
               "the new clock reaches Discord", last);
     }
 

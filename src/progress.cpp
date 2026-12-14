@@ -44,9 +44,7 @@ StoryTracker::StoryTracker() {
     for (unsigned i = 0; i < kStoryNodeCount; i++) {
         const char* title = kStoryNodes[i].title;
         auto it = std::find_if(titles_.begin(), titles_.end(), [title](const char* t) { return strcmp(t, title) == 0; });
-        if (it != titles_.end()) continue;
-        titles_.push_back(title);
-        chapters_.push_back(kStoryNodes[i].chapter);
+        if (it == titles_.end()) titles_.push_back(title);
     }
     done_.assign(titles_.size(), 0);
     state_.total = static_cast<int>(titles_.size());
@@ -55,22 +53,6 @@ StoryTracker::StoryTracker() {
 bool StoryTracker::CanQuery() const {
     if (!vhapi::flowRun || !vhapi::getGameVersion) return false;
     return vhapi::getGameVersion() == kSeriesBuild;
-}
-
-void StoryTracker::PollActive() {
-    if (!CanQuery()) return;
-    char out[2048] = {};
-    vhapi::flowRun("active 200", out, sizeof out);
-    std::vector<uint32_t> nodes;
-    CollectNodes(out, nodes);
-    state_.mission.clear();
-    for (uint32_t node : nodes) {
-        const StoryNode* hit = FindNode(node);
-        if (hit) {
-            state_.mission = hit->title;
-            break;
-        }
-    }
 }
 
 void StoryTracker::PollFinished() {
@@ -85,24 +67,15 @@ void StoryTracker::PollFinished() {
     }
     failures_ = 0;
     std::fill(done_.begin(), done_.end(), static_cast<char>(0));
-    for (uint32_t node : nodes) MarkFinished(node);
-    int done = 0, chapter = 0;
-    for (size_t i = 0; i < done_.size(); i++) {
-        if (!done_[i]) continue;
-        done++;
-        chapter = std::max(chapter, chapters_[i]);
+    for (uint32_t node : nodes) {
+        const StoryNode* hit = FindNode(node);
+        if (!hit) continue;
+        for (size_t i = 0; i < titles_.size(); i++)
+            if (strcmp(titles_[i], hit->title) == 0) {
+                done_[i] = 1;
+                break;
+            }
     }
-    state_.done = done;
-    state_.chapter = chapter;
+    state_.done = static_cast<int>(std::count(done_.begin(), done_.end(), static_cast<char>(1)));
     state_.available = true;
-}
-
-void StoryTracker::MarkFinished(uint32_t node) {
-    const StoryNode* hit = FindNode(node);
-    if (!hit) return;
-    for (size_t i = 0; i < titles_.size(); i++)
-        if (strcmp(titles_[i], hit->title) == 0) {
-            done_[i] = 1;
-            return;
-        }
 }

@@ -31,13 +31,13 @@ rem The plugin under test, built from src\ with its own pipe name so a real Disc
 if not exist asi mkdir asi
 cl /nologo /LD /O2 /EHsc /MT /W4 /WX /utf-8 /std:c++17 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN ^
   /DGTA6RPC_TEST_PIPES /I "..\..\SDK\inc" ^
-  "..\..\src\config.cpp" "..\..\src\discord.cpp" "..\..\src\gamestate.cpp" "..\..\src\layer.cpp" ^
+  "..\..\src\config.cpp" "..\..\src\discord.cpp" "..\..\src\gamestate.cpp" "..\..\src\layer.cpp" "..\..\src\places.cpp" ^
   "..\..\src\plugin.cpp" "..\..\src\progress.cpp" "..\..\src\vhapi.cpp" ^
   /Fo:asi\ /Fe:GTA6RPC.asi /link /LIBPATH:"..\..\SDK\lib" ViceHook.lib version.lib || (popd & exit /b 1)
 rem The same plugin with a Discord application id baked in, for the players need no app of their own test.
 cl /nologo /LD /O2 /EHsc /MT /W4 /WX /utf-8 /std:c++17 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN ^
   /DGTA6RPC_TEST_PIPES "-DGTA6RPC_APP_ID=\"987654321098765432\"" /I "..\..\SDK\inc" ^
-  "..\..\src\config.cpp" "..\..\src\discord.cpp" "..\..\src\gamestate.cpp" "..\..\src\layer.cpp" ^
+  "..\..\src\config.cpp" "..\..\src\discord.cpp" "..\..\src\gamestate.cpp" "..\..\src\layer.cpp" "..\..\src\places.cpp" ^
   "..\..\src\plugin.cpp" "..\..\src\progress.cpp" "..\..\src\vhapi.cpp" ^
   /Fo:asi\ /Fe:GTA6RPC-shipped.asi /link /LIBPATH:"..\..\SDK\lib" ViceHook.lib version.lib || (popd & exit /b 1)
 popd

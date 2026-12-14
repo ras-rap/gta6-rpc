@@ -68,7 +68,6 @@ Config LoadConfig(const std::wstring& iniPath) {
     if (c.refreshSeconds < 5) c.refreshSeconds = 5;
     c.showClock = ReadInt(iniPath, L"showClock", c.showClock ? 1 : 0) != 0;
     c.showProgress = ReadInt(iniPath, L"showProgress", c.showProgress ? 1 : 0) != 0;
-    c.showVehicle = ReadInt(iniPath, L"showVehicle", c.showVehicle ? 1 : 0) != 0;
     c.noticeAtStart = ReadInt(iniPath, L"noticeAtStart", c.noticeAtStart ? 1 : 0) != 0;
     return c;
 }

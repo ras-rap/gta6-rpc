@@ -4,8 +4,8 @@ Discord Rich Presence for Grand Theft Auto VI story mode, as a ViceHook `.asi` p
 
 ```
 Playing Grand Theft Auto VI
-Jason · Chapter 2
-Lab Fees · 14:32 · 47/148 missions
+Jason · VODKA 0.7.0
+Washington Beach, Vice Beach · 09:48 · 3/148 missions
 [ VODKA 0.7.0 ]                      <- one button, linking to the layer's page
 ```
 
@@ -15,12 +15,10 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 | Shown | Where it comes from |
 |---|---|
 | who you are playing | the player ped's 64-bit model key against the two story leads, and the ped's sex for Jason or Lucia |
-| chapter | highest chapter with a finished mission, from the story flow |
-| the mission you are on | the active flow nodes matched against the 182 named missions of build 1.0.2.1 |
+| where you are | `GET_ENTITY_COORDS` against gtadb.org's landmark list: the nearest named place, 5,724 of them |
+| layer and its version, the button | ViceHook's `getLayerName`, the layer exe's file version, the table below |
 | in-game clock | `GET_CLOCK_HOURS`, `GET_CLOCK_MINUTES` |
 | finished missions | the flow's finished nodes, counted over the 148 distinct mission names in it |
-| driving or on foot | `IS_PED_IN_ANY_VEHICLE` |
-| layer and its version, the button | ViceHook's `getLayerName`, the layer exe's file version, the table below |
 | game build | `getGameVersion` (notice, log and About only) |
 | elapsed time | the game process's creation time |
 
@@ -180,6 +178,14 @@ VODKA's own `vodka-launcher.exe` in the same folder is used, which reports `0.7.
 `src/layers.inc` is generated; `python tools/gen_layers.py` reads the live build list, checks each repository and
 rewrites it (`--no-check` skips the fetch, `--file tools/portwatch-builds.json` uses the saved copy in `tools/`).
 
+## The place line
+
+`src/places.inc` is generated too: `python tools/gen_places.py` downloads gtadb.org's GTA VI landmark list
+(`map/data/6/landmarks.json`, CC BY 4.0), keeps the 5,724 landmarks that carry a position, and writes each one's
+neighbourhood and wider area into a table. At run time the plugin takes the player's `GET_ENTITY_COORDS` position and
+picks the nearest entry within 1.5 km: `Washington Beach, Vice Beach`, or just `Port Gellhorn`. `--file
+tools/gtadb-landmarks-6.json` uses the saved copy.
+
 ## GTA6RPC.ini
 
 Written beside `ViceHook.dll` on the first run, and read again at the next game start (Insert reloads the plugin, so
@@ -201,10 +207,13 @@ noticeAtStart=1            ; the corner notice with the layer and game build
 
 ## What it does not show
 
-- **Where you are on the map.** The 6,829 native ids of build 1.0.2.1 have no zone, district or area-name getter,
-  and `GET_STREET_NAME_AT_COORD` returns hashes with no name lookup native beside them. Naming a district would mean
-  reading the game's text tables and its zone geometry, which this plugin does not do; the mission and chapter lines
-  are the location it shows.
+- **The mission you are on.** `flow active` lists every node the story flow has open, and that includes missions that
+  are merely *on offer*: a card built on it names a mission you are not playing. ViceHook exposes no "a mission is
+  running" flag, so the card does not claim one at all.
+- **A place name from the game itself.** The 6,829 native ids of build 1.0.2.1 have no zone, district or area-name
+  getter, and `GET_STREET_NAME_AT_COORD` returns hashes with no name lookup native beside them. The place comes from
+  community-placed landmarks instead: it is the nearest one within 1.5 km, so into the wilderness it names the town or
+  county rather than a neighbourhood, and a spot far from every landmark shows no place at all.
 - **Bank balance.** `GET_PED_MONEY` is the carried cash, which the game caps at $20,000, so it says little about
   progress.
 - **Total playtime across saves.** The game exposes no playtime stat to scripts; the elapsed time Discord shows is
@@ -255,7 +264,7 @@ smoketest.exe fork
 smoketest.exe shipped
 ```
 
-It checks the handshake, the payload (lead, chapter, mission, clock, finished missions, the layer button), the PONG
+It checks the handshake, the payload (lead, layer, place, clock, finished missions, the layer button), the PONG
 answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`, that a Lab
 build (MiniXS) is linked instead of the layer under it, that a build with an application id baked in uses it when the
 ini has none, that a clock change inside the refresh window is held back and then sent, that the presence comes back after Discord
@@ -265,4 +274,5 @@ empty. What it cannot check is the game itself: the natives, the flow and the la
 ## Credits
 
 ViceHook and its SDK by 0x000NULL (MIT). Native names from the GTA VI NativeDB (CC BY 4.0). Mission node ids and
-titles from ViceHook's story list, which comes from the GTA VI save editor. See `NOTICE.md`.
+titles from ViceHook's story list, which comes from the GTA VI save editor. Place names from gtadb.org's landmark data
+(CC BY 4.0) and the build list from portwatch-vi.xyz. See `NOTICE.md`.

@@ -12,6 +12,7 @@
 #include "gamestate.h"
 #include "layer.h"
 #include "natives.h"
+#include "places.h"
 #include "progress.h"
 #include "version.h"
 #include "vhapi.h"
@@ -24,8 +25,7 @@ constexpr uint64_t kLeadOne = 0x6B13B6B43F959856ull;  // player_story000_00
 constexpr uint64_t kLeadTwo = 0xFBF1DAE41545B75Dull;  // player_story000_01
 constexpr uint64_t kIsPedMale = 0x8B7745B99260A055ull;
 constexpr DWORD kTickMs = 250;
-constexpr DWORD kMissionPollMs = 10000;   // each poll reads the flow with heap scans on the game's script thread
-constexpr DWORD kFinishedPollMs = 60000;
+constexpr DWORD kFinishedPollMs = 60000;  // each poll scans the game's script heaps, so not every frame
 constexpr size_t kMaxText = 128;         // Discord's limit for details and state
 constexpr size_t kMaxButtonLabel = 32;   // Discord's limit for a button's label
 
@@ -34,7 +34,6 @@ LayerInfo g_layer;
 StoryTracker g_story;
 DiscordRpc g_rpc;
 int64_t g_sessionStartMs = 0;
-DWORD g_lastMissionPoll = 0;
 DWORD g_lastFinishedPoll = 0;
 bool g_started = false;
 bool g_noticeShown = false;
@@ -86,21 +85,22 @@ std::string LayerText() {
 Activity BuildActivity(const GameState& state) {
     const StoryProgress& story = g_story.Get();
     Activity activity;
-    activity.details = CharacterName(state);
-    if (story.available && story.chapter > 0) activity.details += " \xC2\xB7 Chapter " + std::to_string(story.chapter);
-    if (!story.mission.empty())
-        activity.state = story.mission;
-    else if (g_config.showVehicle && state.inVehicle)
-        activity.state = "Driving";
-    else
-        activity.state = "Free roam";
+    // Who, and what the game is running under: the layer's name is on the card itself, since a client that does not
+    // show the button would otherwise hide it.
+    activity.details = CharacterName(state) + " \xC2\xB7 " + LayerLabel();
+    // Where, when, and how far: the nearest named place, the in-game clock, the missions the save has finished.
+    const std::string place = PlaceAt(state.x, state.y);
+    if (!place.empty()) activity.state = place;
     if (g_config.showClock) {
         char clock[8];
         snprintf(clock, sizeof clock, "%02d:%02d", state.hour, state.minute);
-        activity.state += std::string(" \xC2\xB7 ") + clock;
+        if (!activity.state.empty()) activity.state += " \xC2\xB7 ";
+        activity.state += clock;
     }
-    if (g_config.showProgress && story.available && story.total > 0)
-        activity.state += " \xC2\xB7 " + std::to_string(story.done) + "/" + std::to_string(story.total) + " missions";
+    if (g_config.showProgress && story.available && story.total > 0) {
+        if (!activity.state.empty()) activity.state += " \xC2\xB7 ";
+        activity.state += std::to_string(story.done) + "/" + std::to_string(story.total) + " missions";
+    }
     activity.largeImage = g_config.largeImage;
     activity.smallImage = g_config.smallImage;
     if (!g_layer.url.empty()) {  // the layer's project page: one image, one button, no per-layer asset to upload
@@ -129,10 +129,9 @@ void EnsureIni(const std::wstring& path) {
         "smallImage=\r\n"
         "; The shortest gap between two presence updates, in seconds (Discord takes 5 per 20 s, so 5 is the floor).\r\n"
         "refreshSeconds=15\r\n"
-        "; What the presence shows: the in-game clock, the finished missions, driving or on foot.\r\n"
+        "; What the presence shows beside where you are: the in-game clock, and the missions finished.\r\n"
         "showClock=1\r\n"
         "showProgress=1\r\n"
-        "showVehicle=1\r\n"
         "; A notice in game with the layer, its version and the game build, once per start.\r\n"
         "noticeAtStart=1\r\n";
     HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -166,16 +165,15 @@ void EnsureStarted() {
         g_rpc.Start(g_config.clientId, g_config.refreshSeconds);
         g_notice = "GTA6RPC: " + LayerText();
     }
-    logLine(("GTA6RPC: " + g_notice).c_str());
+    if (g_notice.rfind("GTA6RPC: ", 0) == 0)
+        logLine(g_notice.c_str());
+    else
+        logLine(("GTA6RPC: " + g_notice).c_str());
 }
 
 void PollStory() {
     if (!g_story.CanQuery()) return;
     const DWORD now = GetTickCount();
-    if (now - g_lastMissionPoll >= kMissionPollMs) {
-        g_lastMissionPoll = now;
-        g_story.PollActive();
-    }
     const DWORD backoff = kFinishedPollMs << (g_story.Failures() < 3 ? g_story.Failures() : 3);
     if (now - g_lastFinishedPoll >= backoff) {
         g_lastFinishedPoll = now;

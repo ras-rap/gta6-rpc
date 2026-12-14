@@ -30,7 +30,9 @@ GameState ReadGameState() {
         knownMale = PED::IS_PED_MALE(me) != 0;
     }
     st.male = knownMale;
-    st.inVehicle = PED::IS_PED_IN_ANY_VEHICLE(me, FALSE, FALSE, FALSE) != 0;
+    Vector3 position = ENTITY::GET_ENTITY_COORDS(me, FALSE);
+    st.x = position.x;
+    st.y = position.y;
     st.hour = CLOCK::GET_CLOCK_HOURS();
     st.minute = CLOCK::GET_CLOCK_MINUTES();
     if (st.hour < 0 || st.hour > 23) st.hour = 0;

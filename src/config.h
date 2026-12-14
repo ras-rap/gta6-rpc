@@ -11,7 +11,6 @@ struct Config {
     int refreshSeconds = 15;  // shortest gap between two SET_ACTIVITY frames (Discord allows 5 per 20 s)
     bool showClock = true;
     bool showProgress = true;
-    bool showVehicle = true;
     bool noticeAtStart = true;
 };
 
