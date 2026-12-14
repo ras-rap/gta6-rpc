@@ -10,7 +10,8 @@ struct Config {
     bool clientIdFromBuild = false;
     std::string largeImage;   // asset key uploaded to that application, or empty
     std::string smallImage;
-    int refreshSeconds = 15;  // shortest gap between two SET_ACTIVITY frames (Discord allows 5 per 20 s)
+    int refreshSeconds = 15;      // shortest gap between two SET_ACTIVITY frames (Discord allows 5 per 20 s)
+    int playedBeforeMinutes = 0;  // time the player says they had played before the plugin was installed
     bool showClock = true;
     bool showPlaytime = true;
     bool showProgress = true;

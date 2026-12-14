@@ -23,7 +23,7 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 | who you are playing | the player ped's 64-bit model key against the two story leads, and the ped's sex for Jason or Lucia |
 | where you are | `GET_ENTITY_COORDS` against gtadb.org's landmark list: the landmark you are standing at within 60 m ("Jason's House"), else its neighbourhood ("Washington Beach, Vice Beach"), else the town or county |
 | the mission you are on | a mission whose own script is a running script thread and whose flow node is active |
-| time played | counted by the plugin and kept in `GTA6RPC-playtime.txt`; the game exposes no playtime to scripts |
+| time played | counted by the plugin and kept in `GTA6RPC-playtime.txt`, plus `playedBefore=` from the ini; the game exposes no playtime to scripts |
 | layer and its version, the button | ViceHook's `getLayerName`, the layer exe's file version, the table below |
 | in-game clock | `GET_CLOCK_HOURS`, `GET_CLOCK_MINUTES` |
 | finished missions | the flow's finished nodes, counted over the 148 distinct mission names in it |
@@ -219,7 +219,8 @@ largeImage=gta6            ; asset key uploaded to that application; empty = no 
 smallImage=                ; second, smaller asset key
 refreshSeconds=15          ; shortest gap between two presence updates; 5 is the floor
 showClock=1                ; the in-game clock in the second line
-showPlaytime=1             ; the time played with the plugin loaded
+showPlaytime=1             ; the time played, from the plugin's first run plus playedBefore
+playedBefore=0             ; hours already played before that, e.g. 12 or 12:30
 showProgress=1             ; finished missions in the second line
 noticeAtStart=1            ; the corner notice with the layer and game build
 ```
@@ -234,7 +235,9 @@ noticeAtStart=1            ; the corner notice with the layer and game build
   `_GET_HASH_OF_THREAD`, matched against the joaat of the mission's content id). If the thread hashes do not name one,
   no mission is shown rather than a guess.
 - **Total playtime from the game.** There is no playtime stat a script can read (`STATS::STAT_ID_GET_INT` needs stat
-  ids that are not mapped), so `12h 41m played` is the time the plugin has seen since you installed it.
+  ids that are not mapped, and the save format documentation has no playtime field), so `12h 41m played` is the time
+  the plugin has seen since you installed it. Put what came before in `playedBefore=` (hours, or `H:MM`) and it is
+  added to the total.
 - **A place name from the game itself.** The 6,829 native ids of build 1.0.2.1 have no zone, district or area-name
   getter, and `GET_STREET_NAME_AT_COORD` returns hashes with no name lookup native beside them. The place comes from
   community-placed landmarks instead: it is the nearest one within 1.5 km, so into the wilderness it names the town or

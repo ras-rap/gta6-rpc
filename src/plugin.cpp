@@ -113,7 +113,9 @@ Activity BuildActivity(const GameState& state, int64_t nowMs) {
         snprintf(clock, sizeof clock, "%02d:%02d", state.hour, state.minute);
         AppendPart(activity.state, clock);
     }
-    if (g_config.showPlaytime) AppendPart(activity.state, FormatPlaytime(g_play.Seconds(nowMs)) + " played");
+    if (g_config.showPlaytime)
+        AppendPart(activity.state,
+                   FormatPlaytime(g_play.Seconds(nowMs) + g_config.playedBeforeMinutes * 60ll) + " played");
     if (g_config.showProgress && story.available && story.total > 0)
         AppendPart(activity.state, std::to_string(story.done) + "/" + std::to_string(story.total) + " missions");
     activity.largeImage = g_config.largeImage;
@@ -148,6 +150,9 @@ void EnsureIni(const std::wstring& path) {
         "; missions finished.\r\n"
         "showClock=1\r\n"
         "showPlaytime=1\r\n"
+        "; Time played before this plugin was installed, in H:MM or whole hours: the game keeps no playtime a script can\r\n"
+        "; read, so the plugin counts from its first run, and this adds what came before.\r\n"
+        "playedBefore=0\r\n"
         "showProgress=1\r\n"
         "; A notice in game with the layer, its version and the game build, once per start.\r\n"
         "noticeAtStart=1\r\n";

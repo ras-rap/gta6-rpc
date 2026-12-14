@@ -47,6 +47,16 @@ std::wstring ModsFolder() {
     return folder.substr(0, slash);
 }
 
+// "12:30" or "12" (hours:minutes, or whole hours): the time played before this plugin was installed.
+int ParsePlayedBefore(const std::string& text) {
+    if (text.empty()) return 0;
+    const size_t colon = text.find(':');
+    const std::string hours = colon == std::string::npos ? text : text.substr(0, colon);
+    int total = atoi(hours.c_str()) * 60;
+    if (colon != std::string::npos) total += atoi(text.c_str() + colon + 1);
+    return total > 0 ? total : 0;
+}
+
 bool ValidAppId(const std::string& id) {
     if (id.size() < 17 || id.size() > 20) return false;
     for (unsigned char c : id)
@@ -109,6 +119,7 @@ Config LoadConfig(const std::wstring& iniPath) {
     c.smallImage = ReadString(iniPath, L"smallImage", L"");
     c.refreshSeconds = ReadInt(iniPath, L"refreshSeconds", c.refreshSeconds);
     if (c.refreshSeconds < 5) c.refreshSeconds = 5;
+    c.playedBeforeMinutes = ParsePlayedBefore(ReadString(iniPath, L"playedBefore", L"0"));
     c.showClock = ReadInt(iniPath, L"showClock", c.showClock ? 1 : 0) != 0;
     c.showPlaytime = ReadInt(iniPath, L"showPlaytime", c.showPlaytime ? 1 : 0) != 0;
     c.showProgress = ReadInt(iniPath, L"showProgress", c.showProgress ? 1 : 0) != 0;
