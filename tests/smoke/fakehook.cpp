@@ -17,6 +17,8 @@ int g_argc = 0;
 uint64_t g_native = 0;
 int g_threads = 0;
 bool g_mission = false;
+int64_t g_wallet = 1234;
+int64_t g_checking = 5000;
 int g_hour = 14;
 int g_minute = 32;
 bool g_noFlow = false;
@@ -129,6 +131,15 @@ VH_API int flowRun(const char* line, char* out, int cap) {
         "program 0x1234  runner type rec 0x10 (hash 0x20)  state rec 0x30  provider rec 0x40\n"
         "runner 0x50  state 0x60  active nodes 1  (runners: 0x50:1; the biggest is used)\n";
     std::string text = head;
+    if (line && std::strstr(line, "guid")) {
+        // A running mission's content node is listening for its result; an offer's is not.
+        const bool running = g_mission && std::strstr(line, "8584206E") != nullptr;
+        snprintf(out, static_cast<size_t>(cap),
+                 "node 0x8584206E  content GUID 0102030405060708090A0B0C0D0E0F10  type 0x10 (codes 0..4)  "
+                 "behaviour 0x20  result 0  listening %d  deferred 0x0",
+                 running ? 1 : 0);
+        return 1;
+    }
     if (line && std::strstr(line, "active")) {
         text += "AA6777D0 9D6E8379 ";
         if (g_mission) text += "8584206E ";
@@ -172,6 +183,35 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
     if (error) *error = 0;
     return 12;
 }
+
+// ---- the ViceHook exports the plugin looks up at run time ----
+// ViceHook's VhFlow (main.h of 0.10.0 and later): running, ticking, busy, activeNodes.
+struct VhFlowShim { BOOL running, ticking, busy; int activeNodes; };
+
+VH_API BOOL getFlowState(VhFlowShim* out) {
+    if (!out) return FALSE;
+    out->running = TRUE;
+    out->ticking = g_mission ? FALSE : TRUE;  // the game holds the runner while a mission runs
+    out->busy = FALSE;
+    out->activeNodes = g_mission ? 3 : 2;
+    return TRUE;
+}
+VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
+    const uint32_t nodes[] = {0xAA6777D0u, 0x9D6E8379u, 0x8584206Eu};  // Lab Fees, Gear Up, Gone Fishing
+    const int count = g_mission ? 3 : 2;
+    if (out) for (int i = 0; i < count && i < cap; i++) out[i] = nodes[i];
+    return count;
+}
+VH_API int64_t moneyGet(int which) {
+    switch (which) {
+        case 0: return g_wallet;
+        case 1: return 9999;  // Jason's stash: the plugin leaves it out
+        case 2: return g_checking;
+        case 3: return 0;
+        default: return -1;
+    }
+}
+VH_API void FakeSetWallet(int64_t amount) { g_wallet = amount; }
 
 // Test-only exports the host uses to drive the stand-in game.
 VH_API void (*FakeGetScriptMain())(void) { return g_script; }

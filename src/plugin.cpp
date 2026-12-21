@@ -1,7 +1,7 @@
 // GTA6RPC: a Discord Rich Presence plugin for GTA VI story mode under VIctory, larp, VODKA or darner.
 //
-// Shows who you are playing, the mission you are on, the in-game clock and how much of the story the save has
-// finished, with the layer, its version and the game build in the small text line.
+// Shows who you are playing, the mission you are on or where you are, the chapter, the cash and how much of the
+// story the save has finished, with the layer and its version in the details line and on a button.
 #include <windows.h>
 
 #include <cstdio>
@@ -91,6 +91,28 @@ void AppendPart(std::string& line, const std::string& part) {
     line += part;
 }
 
+// "$12,340": the cash the game says the player has, wallet plus the two bank accounts.
+std::string MoneyText() {
+    if (!vhapi::moneyGet) return {};
+    int64_t total = 0;
+    bool known = false;
+    for (int which = 0; which < 4; which++) {
+        if (which == 1) continue;  // Jason's stash, not the player's money
+        const int64_t amount = vhapi::moneyGet(which);
+        if (amount < 0) continue;
+        total += amount;
+        known = true;
+    }
+    if (!known) return {};
+    std::string digits = std::to_string(total);
+    std::string out;
+    for (size_t i = 0; i < digits.size(); i++) {
+        if (i && (digits.size() - i) % 3 == 0) out += ',';
+        out += digits[i];
+    }
+    return "$" + out;
+}
+
 Activity BuildActivity(const GameState& state) {
     const StoryProgress& story = g_story.Get();
     Activity activity;
@@ -105,11 +127,8 @@ Activity BuildActivity(const GameState& state) {
         AppendPart(activity.state, place.landmark);
     else
         AppendPart(activity.state, place.label);
-    if (g_config.showClock) {
-        char clock[8];
-        snprintf(clock, sizeof clock, "%02d:%02d", state.hour, state.minute);
-        AppendPart(activity.state, clock);
-    }
+    if (story.available && story.chapter > 0) AppendPart(activity.state, "Chapter " + std::to_string(story.chapter));
+    AppendPart(activity.state, MoneyText());
     if (g_config.showProgress && story.available && story.total > 0)
         AppendPart(activity.state, std::to_string(story.done) + "/" + std::to_string(story.total) + " missions");
     activity.largeImage = g_config.largeImage;
@@ -140,9 +159,7 @@ void EnsureIni(const std::wstring& path) {
         "smallImage=\r\n"
         "; The shortest gap between two presence updates, in seconds (Discord takes 5 per 20 s, so 5 is the floor).\r\n"
         "refreshSeconds=15\r\n"
-        "; What the presence shows beside where you are: the in-game clock and the missions finished. Discord shows the\r\n"
-        "; time this session has lasted by itself.\r\n"
-        "showClock=1\r\n"
+        "; What the presence shows beside where you are: the chapter, your cash and the missions finished.\r\n"
         "showProgress=1\r\n"
         "; A notice in game with the layer, its version and the game build, once per start.\r\n"
         "noticeAtStart=1\r\n";

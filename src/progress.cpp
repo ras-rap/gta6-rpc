@@ -5,13 +5,14 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "main.h"
 #include "missions.inc"
-#include "natives.h"
 #include "vhapi.h"
 
 namespace {
 
 constexpr uint32_t kSeriesBuild = 1794606036u;
+constexpr int kMaxCandidates = 8;
 
 bool IsHexChar(char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'); }
 
@@ -39,13 +40,34 @@ const StoryNode* FindNode(uint32_t node) {
     return nullptr;
 }
 
+int KindRank(const char* kind) {
+    if (strcmp(kind, "Story") == 0) return 0;
+    if (strcmp(kind, "Contact") == 0) return 1;
+    if (strcmp(kind, "Character") == 0) return 2;
+    return 3;  // Task
+}
+
+// `flow guid NODE` prints "listening N" for a content node: 1 while the content is started and waiting for its
+// result, which is what a mission being played looks like next to the missions merely on offer.
+int ListeningOf(uint32_t node) {
+    if (!vhapi::flowRun) return 0;
+    char line[40];
+    snprintf(line, sizeof line, "guid 0x%08X", node);
+    char out[1024] = {};
+    vhapi::flowRun(line, out, sizeof out);
+    const char* at = strstr(out, "listening ");
+    return at ? atoi(at + 10) : 0;
+}
+
 }  // namespace
 
 StoryTracker::StoryTracker() {
     for (unsigned i = 0; i < kStoryNodeCount; i++) {
         const char* title = kStoryNodes[i].title;
         auto it = std::find_if(titles_.begin(), titles_.end(), [title](const char* t) { return strcmp(t, title) == 0; });
-        if (it == titles_.end()) titles_.push_back(title);
+        if (it != titles_.end()) continue;
+        titles_.push_back(title);
+        chapters_.push_back(kStoryNodes[i].chapter);
     }
     done_.assign(titles_.size(), 0);
     state_.total = static_cast<int>(titles_.size());
@@ -56,31 +78,60 @@ bool StoryTracker::CanQuery() const {
     return vhapi::getGameVersion() == kSeriesBuild;
 }
 
-// A mission is running when both hold: its own script is one of the running script threads, and its flow node is
-// active. The second alone is not enough, because `flow active` also lists the missions merely on offer.
+// A mission is being played while ViceHook's flow state says the game holds the runner (ticking is FALSE). The name
+// comes from the active story nodes: the one whose content is listening for its result, else a Story-kind node,
+// else the earliest chapter. flowRun is asked only when that set changes, because each call scans the script heaps.
 void StoryTracker::PollMission() {
-    if (!CanQuery()) return;
-    char out[4096] = {};
-    vhapi::flowRun("active 300", out, sizeof out);
-    std::vector<uint32_t> active;
-    CollectNodes(out, active);
-
-    std::vector<Hash> running;
-    SCRIPT::SCRIPT_THREAD_ITERATOR_RESET();
-    for (int i = 0; i < 512; i++) {
-        const int thread = SCRIPT::SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID();
-        if (thread < 0) break;
-        running.push_back(SCRIPT::_GET_HASH_OF_THREAD(thread));
-    }
-
     state_.mission.clear();
-    for (uint32_t node : active) {
-        const StoryNode* hit = FindNode(node);
-        if (!hit || !hit->contentHash) continue;
-        if (std::find(running.begin(), running.end(), hit->contentHash) == running.end()) continue;
-        state_.mission = hit->title;
-        break;
+    if (!CanQuery() || !vhapi::getFlowState || !vhapi::getFlowActiveNodes) return;
+    vhapi::FlowState flow = {};
+    if (!vhapi::getFlowState(&flow)) return;
+    if (!flow.running || flow.ticking) return;  // free roaming, or the flow is stopped
+
+    uint32_t ids[256];
+    const int count = vhapi::getFlowActiveNodes(ids, static_cast<int>(std::size(ids)));
+    if (count <= 0) return;
+
+    uint32_t candidates[kMaxCandidates] = {};
+    int n = 0;
+    for (int i = 0; i < count && n < kMaxCandidates; i++) {
+        const StoryNode* hit = FindNode(ids[i]);
+        if (!hit || !hit->title[0]) continue;
+        candidates[n++] = ids[i];
     }
+    if (!n) return;
+
+    bool changed = n != lastCandidateCount_;
+    for (int i = 0; !changed && i < n; i++) changed = candidates[i] != lastCandidates_[i];
+    if (changed || ++candidatePolls_ >= 5) {  // every 5th poll (about 15 s) the listening flags are read again
+        candidatePolls_ = 0;
+        lastCandidateCount_ = n;
+        for (int i = 0; i < n; i++) {
+            lastCandidates_[i] = candidates[i];
+            lastCandidateListening_[i] = ListeningOf(candidates[i]);
+        }
+    }
+
+    int best = -1, bestRank = 0, bestChapter = 0;
+    for (int i = 0; i < n; i++) {
+        const StoryNode* hit = FindNode(candidates[i]);
+        const int listening = lastCandidateListening_[i];
+        const int rank = listening ? KindRank(hit->kind) : 4 + KindRank(hit->kind);
+        if (best < 0 || rank < bestRank || (rank == bestRank && hit->chapter < bestChapter)) {
+            best = i;
+            bestRank = rank;
+            bestChapter = hit->chapter;
+        }
+    }
+    if (best < 0) return;
+    const StoryNode* hit = FindNode(candidates[best]);
+    if (state_.mission != hit->title) {
+        char line[160];
+        snprintf(line, sizeof line, "GTA6RPC: mission %s (node 0x%08X, listening %d, %s)", hit->title, candidates[best],
+                 lastCandidateListening_[best], hit->kind);
+        logLine(line);
+    }
+    state_.mission = hit->title;
 }
 
 void StoryTracker::PollFinished() {
@@ -104,6 +155,13 @@ void StoryTracker::PollFinished() {
                 break;
             }
     }
-    state_.done = static_cast<int>(std::count(done_.begin(), done_.end(), static_cast<char>(1)));
+    int done = 0, chapter = 0;
+    for (size_t i = 0; i < done_.size(); i++) {
+        if (!done_[i]) continue;
+        done++;
+        chapter = std::max(chapter, chapters_[i]);
+    }
+    state_.done = done;
+    state_.chapter = chapter;
     state_.available = true;
 }

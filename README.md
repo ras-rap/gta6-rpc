@@ -4,15 +4,15 @@ Discord Rich Presence for Grand Theft Auto VI story mode, as a ViceHook `.asi` p
 
 ```
 Playing Grand Theft Auto VI
-Jason · VODKA 0.7.0
-Jason's House · 09:48 · 3/148 missions
-[ VODKA 0.7.0 ]                      <- one button, linking to the layer's page
+Jason · VODKA 0.8.1
+Jason's House · Chapter 1 · $6,234 · 3/148 missions
+[ VODKA 0.8.1 ]                      <- one button, linking to the layer's page
 ```
 
 On a mission, the second line names it instead of the place:
 
 ```
-Gone Fishing · 09:52 · 3/148 missions
+Tourist Trap · Chapter 1 · $6,234 · 3/148 missions
 ```
 
 Discord shows the elapsed time under the card, counted from the moment the game process started. One image asset is
@@ -24,10 +24,9 @@ all the card needs: the layer is a button, not a picture, so nothing has to be u
 | where you are | `GET_ENTITY_COORDS` against gtadb.org's landmark list: the landmark you are standing at within 60 m ("Jason's House"), else its neighbourhood ("Washington Beach, Vice Beach"), else the town or county |
 | the mission you are on | a mission whose own script is a running script thread and whose flow node is active |
 | layer and its version, the button | ViceHook's `getLayerName`, the layer exe's file version, the table below |
-| in-game clock | `GET_CLOCK_HOURS`, `GET_CLOCK_MINUTES` |
 | finished missions | the flow's finished nodes, counted over the 148 distinct mission names in it |
 | game build | `getGameVersion` (notice, log and About only) |
-| elapsed time | the game process's creation time |
+| elapsed time | the game process's creation time (Discord draws the timer) |
 
 ## Requirements
 
@@ -230,7 +229,6 @@ clientId=                  ; your own Discord application id; empty = the one th
 largeImage=gta6            ; asset key uploaded to that application; empty = no image
 smallImage=                ; second, smaller asset key
 refreshSeconds=15          ; shortest gap between two presence updates; 5 is the floor
-showClock=1                ; the in-game clock in the second line
 showProgress=1             ; finished missions in the second line
 noticeAtStart=1            ; the corner notice with the layer and game build
 ```
@@ -240,14 +238,16 @@ noticeAtStart=1            ; the corner notice with the layer and game build
 ## What it does not show
 
 - **A mission that is only on offer.** `flow active` lists every node the story flow has open, and that includes
-  missions merely *on offer*. The card names a mission only when both hold: its flow node is active **and** its own
-  script (the content id of the mission) is one of the running script threads (`SCRIPT_THREAD_ITERATOR_*` and
-  `_GET_HASH_OF_THREAD`, matched against the joaat of the mission's content id). If the thread hashes do not name one,
-  no mission is shown rather than a guess.
+  missions merely *on offer*. The card names a mission only while ViceHook's `getFlowState` says the runner is held
+  (`ticking` FALSE, which the game does for as long as a mission runs), and then picks among the active story nodes:
+  the one whose `flow guid` says its content is listening for its result, else the earliest Story-kind node. Every pick
+  is written to `ViceHook.log` (`GTA6RPC: mission <title> (node 0x…, listening N, kind)`) so a wrong pick can be seen.
 - **Time played, session or total.** Discord counts the session itself, from the card's start timestamp, and the game
   keeps no playtime a script can read: the save's `Stats_2` block holds 23,760 stats and none of them is a playtime
   counter (its `totaltime` metric does not move between autosaves), and no screen in the game shows one either. The
   plugin therefore tracks no time at all.
+- **The in-game clock.** Removed: it read as a session time rather than the game's clock. Discord shows the session's
+  own elapsed time from the card's start timestamp.
 - **A place name from the game itself.** The 6,829 native ids of build 1.0.2.1 have no zone, district or area-name
   getter, and `GET_STREET_NAME_AT_COORD` returns hashes with no name lookup native beside them. The place comes from
   community-placed landmarks instead: it is the nearest one within 1.5 km, so into the wilderness it names the town or
@@ -259,7 +259,7 @@ noticeAtStart=1            ; the corner notice with the layer and game build
 ## How it works
 
 - `scriptRegister` gives the plugin a fiber on the game's script update thread. It ticks four times a second: reads
-  the player ped, its model, whether it is male, whether it is in a vehicle, and the clock, builds the activity text
+  the player ped, its model, whether it is male and its position, builds the activity text
   and hands it to the RPC thread. Natives are only ever called from that fiber.
 - The story flow is read through ViceHook's `flow` command (`flowRun`, the console's own `flow`), 10 s apart for the
   active node and 60 s apart for the finished list: each call scans the game's script heaps, so it is not run every
@@ -302,10 +302,10 @@ smoketest.exe shipped
 smoketest.exe mission
 ```
 
-It checks the handshake, the payload (lead, layer, place, clock, finished missions, the layer button), the PONG
+It checks the handshake, the payload (lead, layer, place or mission, chapter, cash, finished missions, the layer button), the PONG
 answer, that VODKA is named over the larp image it maps and takes its version from `vodka-launcher.exe`, that a Lab
 build (MiniXS) is linked instead of the layer under it, that a build with an application id baked in uses it when the
-ini has none, that a clock change inside the refresh window is held back and then sent, that the presence comes back after Discord
+ini has none, that a cash change inside the refresh window is held back and then sent, that the presence comes back after Discord
 hangs up, that a missing `GTA6RPC.ini` is written from the template, and that nothing is sent while `clientId` is
 empty. What it cannot check is the game itself: the natives, the flow and the layer are stand-ins.
 

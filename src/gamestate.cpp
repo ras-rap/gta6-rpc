@@ -33,9 +33,5 @@ GameState ReadGameState() {
     Vector3 position = ENTITY::GET_ENTITY_COORDS(me, FALSE);
     st.x = position.x;
     st.y = position.y;
-    st.hour = CLOCK::GET_CLOCK_HOURS();
-    st.minute = CLOCK::GET_CLOCK_MINUTES();
-    if (st.hour < 0 || st.hour > 23) st.hour = 0;
-    if (st.minute < 0 || st.minute > 59) st.minute = 0;
     return st;
 }

@@ -3,12 +3,12 @@
 #include <string>
 #include <vector>
 
-// How much of the story the save has finished, read through ViceHook's `flow` command: the flow's finished nodes,
-// counted over the distinct mission names in it.
+// The story: how many of the named missions the save has finished, and which mission is being played right now.
 struct StoryProgress {
-    std::string mission;  // a mission whose own script is running and whose flow node is active; empty otherwise
+    std::string mission;  // the mission in progress, empty when free roaming
     int done = 0;         // distinct mission titles in the finished dictionary
     int total = 0;        // distinct mission titles in the flow
+    int chapter = 0;      // highest chapter with a finished mission; 0 when none
     bool available = false;
 };
 
@@ -17,7 +17,8 @@ public:
     StoryTracker();
 
     void PollFinished();  // script fiber only; the finished flow nodes
-    void PollMission();   // script fiber only; which mission, if any, is running right now
+    void PollMission();   // script fiber only; which mission, if any, is being played
+
     const StoryProgress& Get() const { return state_; }
 
     // Reads that came back empty one after another: the caller backs off instead of scanning the heaps again at
@@ -30,7 +31,12 @@ public:
 
 private:
     std::vector<const char*> titles_;
+    std::vector<int> chapters_;
     std::vector<char> done_;
     StoryProgress state_;
     int failures_ = 0;
+    uint32_t lastCandidates_[8] = {};
+    int lastCandidateCount_ = 0;
+    int lastCandidateListening_[8] = {};
+    int candidatePolls_ = 0;
 };

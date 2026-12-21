@@ -235,10 +235,10 @@ int main(int argc, char** argv) {
     }
     HMODULE hook = GetModuleHandleW(L"ViceHook.dll");
     auto getScript = reinterpret_cast<void (*(*)())(void)>(GetProcAddress(hook, "FakeGetScriptMain"));
-    auto setClock = reinterpret_cast<void (*)(int, int)>(GetProcAddress(hook, "FakeSetClock"));
+    auto setWallet = reinterpret_cast<void (*)(int64_t)>(GetProcAddress(hook, "FakeSetWallet"));
     auto lastNotice = reinterpret_cast<int (*)(char*, int)>(GetProcAddress(hook, "FakeLastNotification"));
-    Check(getScript && setClock && lastNotice, "the stand-in hook exports its test hooks");
-    if (!getScript || !setClock || !lastNotice) return 1;
+    Check(getScript && setWallet && lastNotice, "the stand-in hook exports its test hooks");
+    if (!getScript || !setWallet || !lastNotice) return 1;
 
     std::thread script([&] {
         if (auto main = getScript()) main();
@@ -275,9 +275,9 @@ int main(int argc, char** argv) {
     Check(std::strstr(notice, "GTA6RPC") != nullptr, "the start notice is shown in game", notice);
 
     if (mission) {
-        Check(first.find("\"state\":\"Gone Fishing \xC2\xB7 14:32 \xC2\xB7 3/148 missions\"") !=
+        Check(first.find("\"state\":\"Gone Fishing \xC2\xB7 Chapter 2 \xC2\xB7 $6,234 \xC2\xB7 3/148 missions\"") !=
                   std::string::npos,
-              "a running mission's script names it, in place of where you are", first);
+              "a running mission is named, in place of where you are", first);
     } else if (shipped) {
         Check(first.find("\"buttons\"") != std::string::npos, "a shipped build still fills the card", first);
     } else if (fork) {
@@ -307,8 +307,8 @@ int main(int argc, char** argv) {
     } else if (noFlow) {
         Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
               "the card still names the lead and the layer without the flow", first);
-        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32\"") != std::string::npos,
-              "the place and the clock are there, without a mission count", first);
+        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 $6,234\"") != std::string::npos,
+              "the place and the cash are there, without chapter or mission count", first);
     } else {
         Check(first.find("\"buttons\":[{\"label\":\"larp 0.5.5\",\"url\":\"https://github.com/larpcity/larp\"}]") !=
                   std::string::npos,
@@ -324,11 +324,11 @@ int main(int argc, char** argv) {
           "the log says Discord took the button");
     Check(first.find("\"details\":\"Jason \xC2\xB7 larp 0.5.5\"") != std::string::npos,
               "the lead and the layer are in the details", first);
-        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:32 \xC2\xB7 3/148 "
+        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 Chapter 2 \xC2\xB7 $6,234 \xC2\xB7 3/148 "
                          "missions\"") != std::string::npos,
-              "the landmark, the clock and the finished missions are in the state", first);
+              "the landmark, the chapter, the cash and the finished missions are in the state", first);
 
-        setClock(14, 33);
+        setWallet(2234);
         Sleep(1500);
         size_t during = 0;
         {
@@ -348,9 +348,9 @@ int main(int argc, char** argv) {
             last = discord.activities.back();
         }
         printf("frame: %s\n", last.c_str());
-        Check(last.find("\"state\":\"Vice Regal Hotel \xC2\xB7 14:33 \xC2\xB7 3/148 "
+        Check(last.find("\"state\":\"Vice Regal Hotel \xC2\xB7 Chapter 2 \xC2\xB7 $7,234 \xC2\xB7 3/148 "
                         "missions\"") != std::string::npos,
-              "the new clock reaches Discord", last);
+              "the new cash reaches Discord", last);
     }
 
     printf("%s\n", g_failures ? "SMOKE TEST FAILED" : "SMOKE TEST PASSED");
