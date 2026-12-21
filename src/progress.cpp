@@ -12,7 +12,6 @@
 namespace {
 
 constexpr uint32_t kSeriesBuild = 1794606036u;
-constexpr int kMaxCandidates = 8;
 
 bool IsHexChar(char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'); }
 
@@ -40,23 +39,8 @@ const StoryNode* FindNode(uint32_t node) {
     return nullptr;
 }
 
-int KindRank(const char* kind) {
-    if (strcmp(kind, "Story") == 0) return 0;
-    if (strcmp(kind, "Contact") == 0) return 1;
-    if (strcmp(kind, "Character") == 0) return 2;
-    return 3;  // Task
-}
-
-// `flow guid NODE` prints "listening N" for a content node: 1 while the content is started and waiting for its
-// result, which is what a mission being played looks like next to the missions merely on offer.
-int ListeningOf(uint32_t node) {
-    if (!vhapi::flowRun) return 0;
-    char line[40];
-    snprintf(line, sizeof line, "guid 0x%08X", node);
-    char out[1024] = {};
-    vhapi::flowRun(line, out, sizeof out);
-    const char* at = strstr(out, "listening ");
-    return at ? atoi(at + 10) : 0;
+bool Has(std::vector<uint32_t> const& list, uint32_t node) {
+    return std::find(list.begin(), list.end(), node) != list.end();
 }
 
 }  // namespace
@@ -78,60 +62,75 @@ bool StoryTracker::CanQuery() const {
     return vhapi::getGameVersion() == kSeriesBuild;
 }
 
-// A mission is being played while ViceHook's flow state says the game holds the runner (ticking is FALSE). The name
-// comes from the active story nodes: the one whose content is listening for its result, else a Story-kind node,
-// else the earliest chapter. flowRun is asked only when that set changes, because each call scans the script heaps.
+// The story's next mission: the earliest Story-kind node in story order whose title is not finished yet.
+std::string StoryTracker::NextStoryMission() const {
+    for (unsigned i = 0; i < kStoryNodeCount; i++) {
+        const StoryNode& n = kStoryNodes[i];
+        if (strcmp(n.kind, "Story") != 0 || !n.title[0]) continue;
+        for (size_t t = 0; t < titles_.size(); t++)
+            if (strcmp(titles_[t], n.title) == 0 && !done_[t]) return n.title;
+    }
+    return {};
+}
+
+// A mission runs while ViceHook's flow state says the game holds the runner (ticking is FALSE). Its name:
+//  - the node that was active a moment before the run started and is gone from the active set now: the game takes
+//    a mission's own node out of the flow while its content runs, and the offers stay in (a Character offer was
+//    still listed through a whole Story mission);
+//  - failing that (a mission that starts by itself within one poll), the story's next unfinished Story mission.
 void StoryTracker::PollMission() {
-    state_.mission.clear();
-    if (!CanQuery() || !vhapi::getFlowState || !vhapi::getFlowActiveNodes) return;
+    if (!CanQuery() || !vhapi::getFlowState || !vhapi::getFlowActiveNodes) {
+        state_.mission.clear();
+        return;
+    }
     vhapi::FlowState flow = {};
-    if (!vhapi::getFlowState(&flow)) return;
-    if (!flow.running || flow.ticking) return;  // free roaming, or the flow is stopped
+    if (!vhapi::getFlowState(&flow) || !flow.running) {
+        inMission_ = false;
+        offered_.clear();
+        state_.mission.clear();
+        return;
+    }
 
     uint32_t ids[256];
     const int count = vhapi::getFlowActiveNodes(ids, static_cast<int>(std::size(ids)));
-    if (count <= 0) return;
+    const std::vector<uint32_t> active(ids, ids + std::max(count, 0));
 
-    uint32_t candidates[kMaxCandidates] = {};
-    int n = 0;
-    for (int i = 0; i < count && n < kMaxCandidates; i++) {
-        const StoryNode* hit = FindNode(ids[i]);
+    if (flow.ticking) {  // free roaming: remember what is on offer, for the moment a mission starts
+        inMission_ = false;
+        offered_ = active;
+        state_.mission.clear();
+        logged_.clear();
+        return;
+    }
+    if (inMission_) return;  // already named for this run
+    inMission_ = true;
+
+    const StoryNode* started = nullptr;
+    for (uint32_t node : offered_) {
+        if (Has(active, node)) continue;
+        const StoryNode* hit = FindNode(node);
         if (!hit || !hit->title[0]) continue;
-        candidates[n++] = ids[i];
-    }
-    if (!n) return;
-
-    bool changed = n != lastCandidateCount_;
-    for (int i = 0; !changed && i < n; i++) changed = candidates[i] != lastCandidates_[i];
-    if (changed || ++candidatePolls_ >= 5) {  // every 5th poll (about 15 s) the listening flags are read again
-        candidatePolls_ = 0;
-        lastCandidateCount_ = n;
-        for (int i = 0; i < n; i++) {
-            lastCandidates_[i] = candidates[i];
-            lastCandidateListening_[i] = ListeningOf(candidates[i]);
-        }
+        if (!started || strcmp(hit->kind, "Story") == 0) started = hit;  // a Story node beats any other
     }
 
-    int best = -1, bestRank = 0, bestChapter = 0;
-    for (int i = 0; i < n; i++) {
-        const StoryNode* hit = FindNode(candidates[i]);
-        const int listening = lastCandidateListening_[i];
-        const int rank = listening ? KindRank(hit->kind) : 4 + KindRank(hit->kind);
-        if (best < 0 || rank < bestRank || (rank == bestRank && hit->chapter < bestChapter)) {
-            best = i;
-            bestRank = rank;
-            bestChapter = hit->chapter;
-        }
+    std::string source = "left the offers";
+    if (!started) {
+        const std::string next = NextStoryMission();
+        for (unsigned i = 0; i < kStoryNodeCount && !next.empty(); i++)
+            if (strcmp(kStoryNodes[i].title, next.c_str()) == 0) {
+                started = &kStoryNodes[i];
+                break;
+            }
+        source = "next unfinished Story mission";
     }
-    if (best < 0) return;
-    const StoryNode* hit = FindNode(candidates[best]);
-    if (state_.mission != hit->title) {
-        char line[160];
-        snprintf(line, sizeof line, "GTA6RPC: mission %s (node 0x%08X, listening %d, %s)", hit->title, candidates[best],
-                 lastCandidateListening_[best], hit->kind);
+    state_.mission = started ? started->title : "";
+    if (!state_.mission.empty()) {
+        char line[256];
+        snprintf(line, sizeof line, "GTA6RPC: mission %s (node 0x%08X, %s, %s)", started->title, started->node, started->kind,
+                 source.c_str());
         logLine(line);
+        logged_ = state_.mission;
     }
-    state_.mission = hit->title;
 }
 
 void StoryTracker::PollFinished() {

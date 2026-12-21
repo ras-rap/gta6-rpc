@@ -237,11 +237,13 @@ noticeAtStart=1            ; the corner notice with the layer and game build
 
 ## What it does not show
 
-- **A mission that is only on offer.** `flow active` lists every node the story flow has open, and that includes
-  missions merely *on offer*. The card names a mission only while ViceHook's `getFlowState` says the runner is held
-  (`ticking` FALSE, which the game does for as long as a mission runs), and then picks among the active story nodes:
-  the one whose `flow guid` says its content is listening for its result, else the earliest Story-kind node. Every pick
-  is written to `ViceHook.log` (`GTA6RPC: mission <title> (node 0x…, listening N, kind)`) so a wrong pick can be seen.
+- **A mission that is only on offer.** `flow active` lists every node the story flow has open, including missions
+  merely *on offer* that stay listed right through someone else's mission. So the card names a mission only while
+  ViceHook's `getFlowState` says the runner is held (`ticking` FALSE), and takes the node that was active before the
+  run and has left the active set: the game takes a mission's own node out of the flow while it runs, offers stay in.
+  If none left (a mission that starts by itself within one poll), it falls back to the story's next unfinished
+  Story-kind mission. Each pick is written to `ViceHook.log`:
+  `GTA6RPC: mission Girls' Trip (node 0x33EE17F7, Story, left the offers)`.
 - **Time played, session or total.** Discord counts the session itself, from the card's start timestamp, and the game
   keeps no playtime a script can read: the save's `Stats_2` block holds 23,760 stats and none of them is a playtime
   counter (its `totaltime` metric does not move between autosaves), and no screen in the game shows one either. The

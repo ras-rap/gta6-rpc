@@ -264,7 +264,7 @@ void DiscordRpc::SendActivity() {
 std::string DiscordRpc::ActivityJson(const Activity& activity) const {
     std::string json = "{";
     PutText(json, "details", activity.details, true);
-    PutText(json, "state", activity.state, json.size() == 1);
+    if (activity.state.size() >= 2) PutText(json, "state", activity.state, json.size() == 1);  // Discord's floor
     if (activity.startMs > 0) {
         if (json.size() > 1) json += ',';
         json += "\"timestamps\":{\"start\":" + std::to_string(activity.startMs) + "}";

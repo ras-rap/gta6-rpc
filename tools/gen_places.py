@@ -59,6 +59,9 @@ def main():
             continue
         # The landmark's own name ("Jason's House"), its neighbourhood, and the wider area it sits in.
         landmark = parts[0].strip('"')
+        letters = sum(ch.isalpha() for ch in landmark)
+        if letters < 2:
+            landmark = ""  # a punctuation-only title ("?") is no name to show
         area = parts[-1]
         district = parts[-2] if len(parts) >= 3 and parts[-2] != area else ""
         if STREET.search(district) or any(ch.isdigit() for ch in district):

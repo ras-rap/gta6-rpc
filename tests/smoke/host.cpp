@@ -167,7 +167,6 @@ int main(int argc, char** argv) {
     if (noFlow) SetEnvironmentVariableW(L"FAKE_NO_FLOW", L"1");
     if (vodka) SetEnvironmentVariableW(L"FAKE_LAYER_VODKA", L"1");
     if (fork) SetEnvironmentVariableW(L"FAKE_LAYER_FORK", L"1");
-    if (mission) SetEnvironmentVariableW(L"FAKE_MISSION", L"1");
     // Stand-in layer exes: larp.exe carries a version of its own, vodka.exe does not and only the launcher beside it
     // does, which is how VODKA ships.
     if (vodka) Check(LoadLibraryW(L"vodka.exe") != nullptr, "the stand-in VODKA exe loads");
@@ -236,9 +235,10 @@ int main(int argc, char** argv) {
     HMODULE hook = GetModuleHandleW(L"ViceHook.dll");
     auto getScript = reinterpret_cast<void (*(*)())(void)>(GetProcAddress(hook, "FakeGetScriptMain"));
     auto setWallet = reinterpret_cast<void (*)(int64_t)>(GetProcAddress(hook, "FakeSetWallet"));
+    auto startMission = reinterpret_cast<void (*)()>(GetProcAddress(hook, "FakeStartMission"));
     auto lastNotice = reinterpret_cast<int (*)(char*, int)>(GetProcAddress(hook, "FakeLastNotification"));
-    Check(getScript && setWallet && lastNotice, "the stand-in hook exports its test hooks");
-    if (!getScript || !setWallet || !lastNotice) return 1;
+    Check(getScript && setWallet && startMission && lastNotice, "the stand-in hook exports its test hooks");
+    if (!getScript || !setWallet || !startMission || !lastNotice) return 1;
 
     std::thread script([&] {
         if (auto main = getScript()) main();
@@ -275,9 +275,32 @@ int main(int argc, char** argv) {
     Check(std::strstr(notice, "GTA6RPC") != nullptr, "the start notice is shown in game", notice);
 
     if (mission) {
-        Check(first.find("\"state\":\"Gone Fishing \xC2\xB7 Chapter 2 \xC2\xB7 $6,234 \xC2\xB7 3/148 missions\"") !=
+        Check(first.find("\"state\":\"Vice Regal Hotel \xC2\xB7 Chapter 2 \xC2\xB7 $6,234 \xC2\xB7 3/148 "
+                         "missions\"") != std::string::npos,
+              "free roaming first: the place, not an offer", first);
+        startMission();  // Girls' Trip starts: the runner is held and its node leaves the active set
+        Check(WaitFor([&] {
+                  std::lock_guard<std::mutex> guard(discord.lock);
+                  return discord.activities.size() >= 2;
+              }, 20),
+              "the card changes when the mission starts");
+        std::string now;
+        {
+            std::lock_guard<std::mutex> guard(discord.lock);
+            now = discord.activities.back();
+        }
+        printf("frame: %s\n", now.c_str());
+        Check(now.find("\"state\":\"Girls' Trip \xC2\xB7 Chapter 2 \xC2\xB7 $6,234 \xC2\xB7 3/148 missions\"") !=
                   std::string::npos,
-              "a running mission is named, in place of where you are", first);
+              "the mission that started is named, in place of where you are", now);
+        FILE* log = nullptr;
+        char text[16384] = {};
+        _wfopen_s(&log, L"FakeViceHook.log", L"r");
+        size_t got = log ? fread(text, 1, sizeof text - 1, log) : 0;
+        if (log) fclose(log);
+        Check(std::string(text, got).find("mission Girls' Trip (node 0x33EE17F7, Story, left the offers)") !=
+                  std::string::npos,
+              "the log says which node was taken as the mission");
     } else if (shipped) {
         Check(first.find("\"buttons\"") != std::string::npos, "a shipped build still fills the card", first);
     } else if (fork) {
